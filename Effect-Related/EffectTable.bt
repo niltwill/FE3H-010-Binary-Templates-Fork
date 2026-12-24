@@ -1,0 +1,45 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: EffectTable.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: flat effect data tables 5893-5910: {u32 count, u32 stride, u32 a, u32 b} + count rows;
+//            5896 / 5907 are entry blocks holding two such tables
+//  Category: File Format
+//   History: 1.0 12/04/26 created (rows shown raw; see UnitHighlight_5908.bt / MapGimmickShot_5893.bt)
+//            1.1 12/04/26 rows typedef'd (removes the 'optimizing array of structures' warning)
+//------------------------------------------------
+// Loaders: MapGimmickFx_InitShotTables 0x710002AB40 (5893-5895), BattleFxData_LoadTables 0x71000017F0
+// (5904-5909), BattleFxData_Load1708 0x71000014E0 (5896), BattleFxData_Load1713 0x7100001010 (5907),
+// UnitHighlight_LoadTable 0x7100001400 (5908). 5897, 5899-5902, 5910: no loader found (FE Warriors leftovers).
+//------------------------------------------------
+LittleEndian();
+local int i;
+
+local uint32 g_rowStride;   // set by FlatTable before its rows are read
+typedef struct {
+    ubyte data[g_rowStride];
+} TableRow;
+
+typedef struct {
+    uint32 count;
+    uint32 stride <format=hex>;
+    uint32 a <comment="[?] maybe field count">;
+    uint32 b <comment="[?]">;
+    g_rowStride = stride;
+    if (count > 0 && stride > 0) TableRow rows[count] <optimize=true>;   // rows all have the same size
+} FlatTable <read=ReadFlat>;
+string ReadFlat(FlatTable &t) { return Str("%d x 0x%X", t.count, t.stride); }
+
+// Entry block of tables if the first u32 is a small count and slot 0 starts right after the table.
+if (ReadUInt(0) > 0 && ReadUInt(0) < 16 && ReadUInt(4) >= 4 + 8 * ReadUInt(0) && ReadUInt(4) < 0x40) {
+    uint32 slotCount;
+    struct { uint32 offset <format=hex>; uint32 size <format=hex>; } slots[slotCount];
+    for (i = 0; i < slotCount; i++) {
+        FSeek(slots[i].offset);
+        FlatTable table;
+    }
+} else {
+    FlatTable table <open=true>;
+}

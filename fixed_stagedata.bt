@@ -12,6 +12,7 @@
 // File Mask: *fixed_stagedata.bin
 //  ID Bytes: 
 //   History: 
+//   1.2    12/04/26 Section 0 field readers checked
 //   1.1    RE work: decoded unkShort as TerrainVariantGroup; decoded
 //          Section 2 XY pairs; clarified flag bits; renamed padding bytes.
 //   1.0    2/16/25 ReichardTheThird: Created
@@ -65,6 +66,9 @@ struct StageData {
     FileSections Sections;
 
     // Section 0: Per-terrain-type property table
+    // [RE v1.2.0] g_TerrainDataTable 0x7101B38768 (128 rows). Indexed by the battle tile
+    // terrain (cell +0x2B, or +0x2C when cell +0x24 bit0 = gimmick alt state) and by the
+    // monastery stage-info cells (+0x0B/+0x0C, ids < 0x7E). Section 1 = g_TerrainMoveCostTable 0x7101B38760.
     FSeekNextSection(Sections);
     struct TileData {
         DataSection Header;
@@ -81,20 +85,25 @@ struct StageData {
 
                 // Visual/acoustic surface material group (0-6).
                 // Groups tile types that share shader material and audio surface acoustics.
-                TerrainVariantGroup variantGroup<name="Terrain Variant Group", bgcolor=cDkGreen, comment="Visual/acoustic surface group: 0=open, 1=soft/veg, 2=wet, 3=submerged, 4=structure, 5=height/geo, 6=isolated">;
+                TerrainVariantGroup variantGroup<name="Terrain Variant Group", bgcolor=cDkGreen, comment="[RE] +0x02: low byte is returned by SpatialAudio_ComputeVolume 0x71005B2CD0 (audio tilemap -> terrain row), so this is (at least) an audio/acoustic class. Visual/acoustic surface group: 0=open, 1=soft/veg, 2=wet, 3=submerged, 4=structure, 5=height/geo, 6=isolated">;
 
                 byte Def<name="Protection+", bgcolor=cRed, comment="Flat Defense bonus on this terrain">;
                 byte Res<name="Resilience+", bgcolor=cBlue, comment="Flat Resistance bonus on this terrain">;
                 byte Avoid<name="Avoid Bonus", bgcolor=cYellow, comment="Hit/Avoid bonus on this terrain">;
-                byte Heal<name="Healing %", bgcolor=cPurple, comment="HP healed per turn while standing here (as %)">;
-                byte BreakableWallHP<bgcolor=cGreen, comment="HP of a breakable wall tile; 0 if not breakable">;
+                byte Heal<name="Healing %", bgcolor=cPurple, comment="[RE] +0x07, signed. Turn-start heal % (BattleTurnBanner_ResolveEventType / ApplyTurnStartEffects). Burning tiles (cell +0x24 bits1-4) use row 76 (Flame_76) instead, so a negative value there = flame damage. When flag bit 1 (+0xC bit1) is set, effect check 0x51 inverts the sign. HP healed per turn while standing here (as %)">;
+                byte BreakableWallHP<bgcolor=cGreen, comment="[RE] +0x08: > 0 also selects the tile for the per-tile pass in BattleGimmick_SyncAllStates. HP of a breakable wall tile; 0 if not breakable">;
                 byte UnusedByte<bgcolor=cGreen, hidden=true>;
 
                 // Movement cost category. Indexes into Section 1
                 // (TileTypeMoveCostsTable) to look up actual AP cost
                 // per movement type.
-                TileType restrict<name="Movement Cost Category", bgcolor=cYellow, comment="Indexes Section 1 to get per-move-type costs">;
+                TileType restrict<name="Movement Cost Category", bgcolor=cYellow, comment="[RE] +0x0A: Terrain_GetMoveCost 0x71004034B0 = section1[moveType][this]. Monastery walk test Stage_TestCellTerrain 0x71005B5C40 blocks categories 0, 1, 6, 7, 8 (mask 0x1C3). Indexes Section 1 to get per-move-type costs">;
 
+                // [RE] Two flag readers: Terrain_TestFlagBitB(row, n) 0x71004035D0 reads from +0x0B
+                // (bit 4 = flag4: combat close-ups may not be staged on this tile,
+                // CombatScene_CanStageAtPositions), Terrain_TestFlagBit(row, n) 0x7100403600 from +0x0C
+                // (bit 0 = flag8: Stage_TestCellTerrainMonastery 0x71005B5DA0; bit 1 = flag9: heal sign
+                // inversion, see Heal). Byte +0x0B bit 4 is also read directly there.
                 // 3-byte flag field. Observed bit meanings (partial):
                 // Byte 0 bit3 = elevated/interior tile (Wall, Gate, Roof, Slope...)
                 // Byte 0 bit4 = road-like surface (Bridge, Sand, Shoal, Road...)
@@ -110,13 +119,13 @@ struct StageData {
                     ubyte flag1: 1;
                     ubyte flag2: 1;
                     ubyte flag3: 1<comment="Elevated/interior tile">;
-                    ubyte flag4: 1<comment="Road-like surface">;
+                    ubyte flag4: 1<comment="[RE] No combat close-up staged on this tile (was: road-like surface)">;
                     ubyte flag5: 1<comment="Climbable/special traversal">;
                     ubyte flag6: 1<comment="Forest-style cover">;
                     ubyte flag7: 1;
                     // Byte 1
-                    ubyte flag8: 1<comment="Aquatic/special overlay">;
-                    ubyte flag9: 1;
+                    ubyte flag8: 1<comment="Code flag bit 0 (Terrain_TestFlagBit n=0). Aquatic/special overlay">;
+                    ubyte flag9: 1<comment="Code flag bit 1: heal value inverted by effect 0x51">;
                     ubyte flag10: 1;
                     ubyte flag11: 1<comment="Water/impassable-adjacent">;
                     ubyte flag12: 1;

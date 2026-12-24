@@ -1,0 +1,150 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template (include file)
+//
+//      File: FE3H_Containers.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: Shared structs for FE3H container formats. Include this file;
+//            it declares no variables by itself.
+//  Category: File Format
+//   History: 1.0 12/04/26 created
+//            1.1 12/04/26 stage packages (also nested: monastery .kldm), MDLK at any offset
+//------------------------------------------------
+// 1) Entry block (fixed_*.bin outer layer, VFX archives, UI stills, stage info...)
+//    u32 count, then count x {u32 offset, u32 size}; data packed right after the table.
+//    Readers: EntryBlock_LoadTOC 0x71004A4B20, Block_GetSlotPtr 0x71004A4CC0.
+// 2) KT slot container (RIVER, SCEN, SPKG):
+//    char magic[8] (zero padded), u32 version (00 00 01 01), u32 header size (0x30),
+//    u32 file size, u32 slot count, 8 unknown bytes, u32 -> offsets[count], u32 -> sizes[count];
+//    each table starts on a 16-byte boundary, slots follow.
+// 3) KT G1 chunk header (G1M, G1CO, G1T...): char magic[4], char version[4], u32 size.
+//------------------------------------------------
+#ifndef FE3H_CONTAINERS_INCLUDED
+#define FE3H_CONTAINERS_INCLUDED
+
+LittleEndian();
+
+typedef struct {
+    uint32 offset <format=hex>;
+    uint32 size <format=hex>;
+} BlockEntry <read=ReadBlockEntry>;
+string ReadBlockEntry(BlockEntry &e) { return Str("off 0x%X size 0x%X", e.offset, e.size); }
+
+typedef struct {
+    uint32 count <comment="Slot count">;
+    BlockEntry entries[count];
+} EntryBlockHeader;
+
+// Slot body of an entry block, as raw bytes (use when the slot type is unknown).
+typedef struct (uint32 size) {
+    if (size > 0) ubyte data[size];
+} RawSlot;
+
+typedef struct {
+    char magic[8] <comment="RIVER / SCEN / SPKG, zero padded">;
+    uint32 version <format=hex, comment="0x01010000 (bytes 00 00 01 01)">;
+    uint32 headerSize <format=hex, comment="0x30">;
+    uint32 fileSize <format=hex>;
+    uint32 slotCount;
+    uint32 slotCount2 <comment="same as slotCount in every sample">;
+    uint32 unk1C;
+    uint32 offsetsPtr <format=hex, comment="-> u32 offsets[slotCount]">;
+    uint32 sizesPtr <format=hex, comment="-> u32 sizes[slotCount]">;
+    uint32 unk28;
+    uint32 unk2C;
+} KTSlotHeader;
+
+typedef struct {
+    char magic[4];
+    char version[4];
+    uint32 size <format=hex>;
+} KTG1ChunkHeader <read=ReadG1Chunk>;
+string ReadG1Chunk(KTG1ChunkHeader &h) { return Str("%s %s 0x%X", h.magic, h.version, h.size); }
+
+// 4) MDLK model list (.kldm; also each section of a stage package):
+//    char magic[8] "MDLK0001", u32 count, char[4] "PADD", then `count` KT G1 files
+//    (G1M "_M1G...", G1CO "OC1G...") back to back; each one's size is at its +8.
+//    StageScene_LoadSection 0x710059D760 reads the count at +8 and makes one resource per entry.
+typedef struct {
+    KTG1ChunkHeader header;
+    FSeek(startof(header));
+    ubyte data[header.size];
+} MdlkEntry <read=ReadMdlkEntry>;
+string ReadMdlkEntry(MdlkEntry &e) { return ReadG1Chunk(e.header); }
+
+typedef struct (int64 endPos) {
+    local int k;
+    char magic[8] <comment="MDLK0001">;
+    uint32 count;
+    char pad[4]   <comment="PADD">;
+    for (k = 0; k < count && FTell() + 12 <= endPos; k++) {
+        MdlkEntry entry;
+        // skip zero padding between entries, if any
+        while (FTell() + 4 <= endPos && ReadUInt(FTell()) == 0) FSkip(4);
+    }
+} MDLKList <read=ReadMdlk>;
+string ReadMdlk(MDLKList &m) { return Str("%d entries", m.count); }
+
+// 5) Stage package (.kldm files 985+9m..992+9m): u32 n, u32 sizes[n], sections from
+//    base + align16(4 + 4n), back to back; each section is an MDLK list padded to 16 bytes.
+//    Monastery .kldm (1318-1376) = entry block with 1 slot -> package of 1 section -> package
+//    of 9 MDLK sections. Alignment is relative to the package start, not the file.
+int IsMdlkAt(int64 p) {
+    return p >= 0 && p + 16 <= FileSize() && ReadUInt(p) == 0x4B4C444D;   // "MDLK"
+}
+int64 PackageDataStart(int64 base) {
+    return base + ((4 + 4 * (int64)ReadUInt(base) + 15) & ~15);
+}
+// depth 0: the package's first section is an MDLK; depth 1: it is a package whose first section is.
+int IsPackageAt(int64 base, int depth) {
+    local uint32 n;
+    local int64 start;
+    if (base < 0 || base + 8 > FileSize()) return 0;
+    n = ReadUInt(base);
+    if (n == 0 || n > 64 || base + 4 + 4 * n > FileSize()) return 0;
+    start = PackageDataStart(base);
+    if (IsMdlkAt(start)) return 1;
+    if (depth > 0) return IsPackageAt(start, depth - 1);
+    return 0;
+}
+
+// Package whose sections are MDLK lists.
+typedef struct (int64 base) {
+    local int k;
+    local int64 pos;
+    uint32 sectionCount;
+    uint32 sectionSizes[sectionCount] <format=hex>;
+    pos = PackageDataStart(base);
+    for (k = 0; k < sectionCount; k++) {
+        if (sectionSizes[k] > 0) {
+            FSeek(pos);
+            if (IsMdlkAt(pos)) MDLKList section(pos + sectionSizes[k]);
+            else ubyte rawSection[sectionSizes[k]];
+        }
+        pos += sectionSizes[k];
+    }
+    FSeek(pos);
+} MdlkPackage <read=ReadMdlkPackage>;
+string ReadMdlkPackage(MdlkPackage &p) { return Str("package, %d sections", p.sectionCount); }
+
+// Package whose sections are MDLK lists or MDLK packages (monastery).
+typedef struct (int64 base) {
+    local int k;
+    local int64 pos;
+    uint32 sectionCount;
+    uint32 sectionSizes[sectionCount] <format=hex>;
+    pos = PackageDataStart(base);
+    for (k = 0; k < sectionCount; k++) {
+        if (sectionSizes[k] > 0) {
+            FSeek(pos);
+            if (IsMdlkAt(pos)) MDLKList section(pos + sectionSizes[k]);
+            else if (IsPackageAt(pos, 0)) MdlkPackage subPackage(pos);
+            else ubyte rawSection[sectionSizes[k]];
+        }
+        pos += sectionSizes[k];
+    }
+    FSeek(pos);
+} OuterPackage <read=ReadOuterPackage>;
+string ReadOuterPackage(OuterPackage &p) { return Str("package, %d sections", p.sectionCount); }
+
+#endif

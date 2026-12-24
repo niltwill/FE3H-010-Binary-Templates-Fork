@@ -1,0 +1,31 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: SLO.bt
+//   Authors: niltwill
+//   Version: 0.1
+//   Purpose: .slo = "_OLS0000" container with a SLOD chunk (area polygons/volumes [?]),
+//            entries 3009-3046, 3069, 3079-3088, 3102, 3109-3111
+//  Category: File Format
+// File Mask: *.slo
+//  ID Bytes: 5F 4F 4C 53
+//   History: 0.1 12/04/26 header only; loader not found, entry layout unknown
+//------------------------------------------------
+LittleEndian();
+
+char magic[8] <comment="_OLS0000">;
+uint32 fileSize;
+ubyte pad[0x40 - 12];
+struct {
+    char magic[4] <comment="SLOD">;
+    ubyte ver[4] <comment="02 03 00 01">;
+    uint32 chunkSize;
+    uint32 u0C <comment="0x10">;
+    ubyte u10[0x14];
+    uint32 count <comment="+0x24">;
+    uint32 offset <comment="+0x28">;
+    uint32 u2C;
+    float scale <comment="+0x30, 1.0">;
+} slod;
+FSeek(FileSize() - 8);
+ubyte trailer[8] <comment="hash [?]">;

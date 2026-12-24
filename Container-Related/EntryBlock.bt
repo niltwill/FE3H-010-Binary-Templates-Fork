@@ -1,0 +1,31 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: EntryBlock.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: generic FE3H entry block: u32 count + {u32 offset, u32 size}[count] + slot data
+//            (fixed_*.bin outer layer, VFX archives, UI stills, stage info, 555...)
+//  Category: File Format
+//   History: 1.0 12/04/26 created
+//------------------------------------------------
+// Slots that start with 00 00 01 00 are KtGz streams (nested compression).
+//------------------------------------------------
+#include "FE3H_Containers.bt"
+local int i;
+
+typedef struct (int idx) {
+    local int index = idx;
+    local string kind = "raw";
+    if (block.entries[idx].size >= 4) {
+        if (ReadUInt(block.entries[idx].offset) == 0x10000) kind = "KtGz";
+        else kind = ReadString(block.entries[idx].offset, 4);
+    }
+    FSeek(block.entries[idx].offset);
+    if (block.entries[idx].size > 0) ubyte data[block.entries[idx].size];
+} BlockSlot <read=ReadBlockSlot>;
+string ReadBlockSlot(BlockSlot &s) { return Str("slot %d: %s", s.index, s.kind); }
+
+EntryBlockHeader block <bgcolor=cLtGreen, open=true>;
+for (i = 0; i < block.count; i++)
+    BlockSlot slot(i);

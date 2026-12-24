@@ -2,38 +2,75 @@
 //--- 010 Editor v15.0.2 Binary Template
 //
 //      File: fixed_gimmick.bt
-//   Authors: ReichardTheThird
-//   Version: 1.0
-//   Purpose: Parse fixed_gimmick.bin, seems to control weird things like map fog and warp tile terrain visuals/description
+//   Authors: ReichardTheThird (layout)
+//   Version: 1.1
+//   Purpose: Parse fixed_gimmick.bin: battle map gimmicks (fog, fire, warp tiles,
+//            gates, magic barriers, map alt states / minimap variants)
 //  Category: Reichard
 // File Mask: *fixed_gimmick.bin
-//  ID Bytes: 
-//   History: 
+//  ID Bytes:
+//   History:
 //   1.0    5/10/25 ReichardTheThird: Created template, mapped out the data types
+//   1.1    12/01/26 Added field meanings, flag bits and type names from RE info
+//------------------------------------------------
+//
+// One section, 100 rows x 7 bytes. A row is one on/off state of one gimmick;
+// most gimmicks use two rows (flags bit0 = 1 "on" row, bit0 = 0 "off" row).
+// The game refers to gimmicks by row index, so do not reorder or delete rows;
+// unused rows are map/type 0xFF.
+// The row's type picks the handler in 0x71000A7410.
+// Tile area: anchor = (Y1, X1) (+4/+5); corner = (Y0, X0) (+0/+1).
+// flags bit1 = 0: rectangle anchor..corner (32,32 = whole map)
+// flags bit1 = 1: only the two tiles anchor and corner (warp pairs)
+// Tile object ids in the stage OBJD/GIMD file are x + y*32 of the anchor tile.
 //------------------------------------------------
 
 LittleEndian();
 #include "Structs.bt"
 local int i;
+
+enum<ubyte> GimmickEffect{
+	Unknown_0B = 0x0B, // Arianrhod (23), whole map; not handled by ApplyTypeState [?]
+	Gate = 0x0C, // gate/door object at the anchor tile (Alliance map 35)
+	TileObject = 0x0E, // gimmick object at the anchor tile (id x+y*32), vt+0x88(state)
+	MagicBarrier = 0x0F, // CS/Shambhala barriers; rows 0x11/0x12/0x36/0x37 spawn char 199 units [RE]
+	                     // (the original template called this "Levers_")
+	AltMap_Enbarr = 0x12, // objects of type 0x12 + map alt state on (Enbarr 18; off = minimap 0x2B)
+	AltMap_24 = 0x24, // objects of type 0x24 + map alt state on (Derdriu 22)
+	Fire = 0x25, // objects of type 0x14 + map alt state on + DAT_7101ACA264 (Gronder 7 / Ruined Monastery 14)
+	AltMap_26 = 0x26, // objects of type 0x26 + map alt state OFF (Underground 6 -> minimap 0x2A, CS Abyss 39)
+	FixedObject_6000 = 0x27, // object id 6000 (Shambhala)
+	FixedObject_6100 = 0x28, // object id 0x17D4 (Shambhala)
+	FixedObject_6200 = 0x29, // object id 0x1838 (Shambhala)
+	WarpPair = 0x2A, // tile alt state on both tiles (cell +0x24 bit0) + their objects (Underground 6)
+	Water = 0x2B, // BattleGimmick_SetWaterVisible: stage river drawn (+0x272) + map alt state (Caledonian 21)
+	Fog = 0x2C, // BattleGimmick_SetEnvOverride: env blender states 0/1 on/off (Magdred 3, aux 30/31/34)
+	TileAlt_2D = 0x2D, // tile alt state on at the anchor (Conand Tower 5)
+	Unknown_36 = 0x36, // Monastery (12), two tiles; not handled by ApplyTypeState [?]
+	MagicSeal = 0x52, // tile alt state at the anchor, CS golem battle (Bound Chasm 41)
+	Unused = 0xFF
+};
+
 struct sFile{
 	FileSections Sections;
-	
+
 	FSeekNextSection(Sections);
-	struct sItemSpotTable{
+	struct sGimmickTable{
 		DataSection SectionHeader;
 		struct sGimmicks{
 			for(i=0;i<SectionHeader.NumEntries;i++){
 				struct sGimmick{
-					byte Y0<comment="YCoordinate of Tile 0">;
-					byte X0<comment="XCoordinate of Tile 0">;
+					local int Row = i;
+					ubyte Y0<comment="Corner tile Y (32 = map edge); second tile in two-tile mode">;
+					ubyte X0<comment="Corner tile X (32 = map edge); second tile in two-tile mode">;
 					MapList MapName<name="Map Name">;
-					enum GimmickEffect GimmickType;
-					byte Y1<comment="YCoordinate of Tile 1">;
-					byte X1<comment="XCoordinate of Tile 1">;
+					GimmickEffect GimmickType;
+					ubyte Y1<comment="Anchor tile Y; tile object id = X1 + Y1*32">;
+					ubyte X1<comment="Anchor tile X">;
 					struct sFlags0x7{
-						ubyte bit0 : 1<name="TerrainEffects",comment="Activates the alternative terrain mode i.e. Bernie Hill fire, Lonato Fog, etc.">;
-						ubyte bit1 : 1<name="unkF0B1">;
-						ubyte bit2 : 1<name="unkF0B2">;
+						ubyte bit0 : 1<name="State",comment="Target state of this row: 1 = on (alt terrain / fog / fire / barrier up), 0 = off">;
+						ubyte bit1 : 1<name="TwoTileMode",comment="1 = only tiles (Y1,X1) and (Y0,X0) (warp pairs); 0 = rectangle (Y1,X1)..(Y0,X0)">;
+						ubyte bit2 : 1<name="SkipGateTiles",comment="Rectangle skips door/gate/bridge terrains 0x11, 0x48, 0x6B">;
 						ubyte bit3 : 1<name="Unused F0B3">;
 						ubyte bit4 : 1<name="Unused F0B4">;
 						ubyte bit5 : 1<name="Unused F0B5">;
@@ -41,17 +78,14 @@ struct sFile{
 						ubyte bit7 : 1<name="Unused F0B7">;
 						local string s = Str("%d, %d, %d, %d, %d, %d, %d, %d",bit0,bit1,bit2,bit3,bit4,bit5,bit6,bit7);
 					}Flag<read = s>;
-				}Gimmick<read=GetMapName>;
+				}Gimmick<read=GetGimmickName>;
 			};
 		}Gimmicks<open=true,comment="">;
 	}Gimmicks<open=true>;
 }File<open=true>;
 
-string GetMapName(sGimmick &i) { return EnumToString(i.MapName); }
-
-enum<ubyte> GimmickEffect{
-	Levers_=15,
-	FlameVisualEffect=37,
-	foggy=44,
-	DLCMagicSeal=82,//used as levers for the golems battle
-};
+string GetGimmickName(sGimmick &g) {
+	if (g.MapName == 255) return Str("%02X: unused", g.Row);
+	return Str("%02X: %s %s %s", g.Row, EnumToString(g.MapName),
+	           EnumToString(g.GimmickType), g.Flag.bit0 ? "on" : "off");
+}

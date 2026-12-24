@@ -1,0 +1,19 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: KPS3.bt
+//   Authors: niltwill
+//   Version: 0.1
+//   Purpose: 3SPK ("KPS3" reversed) post-process shader program, entry 550 (RadialBlur)
+//  Category: File Format
+// File Mask: *.kps3
+//  ID Bytes: 33 53 50 4B
+//   History: 0.1 12/04/26 header only
+//------------------------------------------------
+LittleEndian();
+char magic[8] <comment="3SPK1000">;
+uint32 fileSize;
+uint32 u0C <comment="0x14">;
+uint32 u10 <comment="9">;
+ubyte u14[0x10];
+string name <comment="+0x24, e.g. RadialBlur">;

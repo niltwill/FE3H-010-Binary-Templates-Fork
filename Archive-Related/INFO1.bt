@@ -25,7 +25,10 @@ struct ENTRY {
     char filename[0x100]<name="Filename", fgcolor=cLtRed>;
 } Entries[entryCount]<read=GetEntryId>;
 
+// [RE v1.2.0] INFO1 is positional: entry i has DATA id 0x79B8 + i (31160 + i).
 string GetEntryId(ENTRY &e)
 {
-	return e.filename;
+	string s;
+	SPrintf(s, "%d - %s", 0x79B8 + startof(e) / 0x118, e.filename);
+	return s;
 }

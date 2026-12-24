@@ -1,0 +1,88 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: VfxArchive.bt
+//   Authors: Thomas (RE notes + samples 5919, 5920, 5925, 5937, 5941, 5946, EffS004)
+//   Version: 1.0
+//   Purpose: VFX archives (5915-6025 "bin archives", 100_bmap / 200_magic / 600_title, map
+//            archives EffSxxx = 0x1722 + map): one entry block with 5 slots
+//  Category: Reichard
+// File Mask: *.bin
+//   History: 1.0 12/04/26 created
+//------------------------------------------------
+// Slot 0  u32 effect count
+// Slot 1  effect name table: u32 count, u32 strings offset, u32 entries offset (0x18),
+//         3 x u32 0, then u64 name offset[count] (relative to the strings)
+// Slot 2  G1EM ("ME1G1000") effect meshes; empty in 5915
+// Slot 3  KtGz-compressed G1T: the archive's textures (decompress with fe3h_containers.py)
+// Slot 4  entry block: one XF1G ("XF1G5200") effect definition per name, same order
+// Registered by BattleVFX_RegisterArchive 0x71004548A0; effects are looked up by name.
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+
+local int i;
+local int64 g_strBase;
+
+typedef struct {
+    uint64 nameOffset <format=hex>;
+    local string name = ReadString(g_strBase + nameOffset);
+} VfxName <read=ReadVfxName>;
+string ReadVfxName(VfxName &n) { return n.name; }
+
+typedef struct (int64 base) {
+    uint32 count;
+    uint32 stringsOffset <format=hex>;
+    uint32 entriesOffset <format=hex, comment="0x18">;
+    uint32 zero[3];
+    FSeek(base + entriesOffset);
+    g_strBase = base + stringsOffset;
+    VfxName names[count] <optimize=false>;
+} VfxNameTable <read=ReadVfxNames>;
+string ReadVfxNames(VfxNameTable &t) { return Str("%d names", t.count); }
+
+local uint32 g_effSize;
+typedef struct {
+    KTG1ChunkHeader header;
+    FSeek(startof(header));
+    ubyte data[g_effSize];
+} XF1GEffect <read=ReadXF1G>;
+string ReadXF1G(XF1GEffect &e) { return ReadG1Chunk(e.header); }
+
+typedef struct (int64 base, int64 size) {
+    EntryBlockHeader table;
+    local int k;
+    for (k = 0; k < table.count; k++) {
+        FSeek(base + table.entries[k].offset);
+        g_effSize = table.entries[k].size;
+        XF1GEffect effect;
+    }
+} XF1GBlock;
+
+EntryBlockHeader block <bgcolor=cLtGreen>;
+
+if (block.count >= 1 && block.entries[0].size >= 4) {
+    FSeek(block.entries[0].offset);
+    uint32 effectCount <bgcolor=cLtYellow>;
+}
+if (block.count >= 2 && block.entries[1].size >= 0x18) {
+    FSeek(block.entries[1].offset);
+    VfxNameTable names(block.entries[1].offset) <open=true>;
+}
+if (block.count >= 3 && block.entries[2].size > 0) {
+    FSeek(block.entries[2].offset);
+    struct { KTG1ChunkHeader header; FSeek(startof(header)); ubyte data[block.entries[2].size]; } g1em <comment="G1EM effect meshes">;
+}
+if (block.count >= 4 && block.entries[3].size > 0) {
+    FSeek(block.entries[3].offset);
+    struct {
+        int32  blockSize <format=hex>;
+        uint32 blockCount;
+        uint32 rawSize   <format=hex, comment="size of the decompressed G1T">;
+        FSeek(block.entries[3].offset);
+        ubyte  data[block.entries[3].size];
+    } textures <comment="KtGz-compressed G1T (use ktgz.bt or fe3h_containers.py ktgz-d)">;
+}
+if (block.count >= 5 && block.entries[4].size > 0) {
+    FSeek(block.entries[4].offset);
+    XF1GBlock effects(block.entries[4].offset, block.entries[4].size) <open=true>;
+}

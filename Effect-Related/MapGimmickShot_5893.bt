@@ -1,0 +1,38 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: MapGimmickShot_5893.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: entries 5893/5894 (0x110 rows: 0xD0 params + VFX name) and 5895 (0x190 rows:
+//            0xD0 params + three VFX names): map gimmick shot effects (ballista, onager, thunder...)
+//  Category: File Format
+//   History: 1.0 12/04/26 created from MapGimmickFx_LoadShotTable 0x710002B7F0 / _LoadShotTable3 0x710002B9E0
+//------------------------------------------------
+// Names are resolved through the global VFX name index (5913 slot 0). Params are not decoded.
+//------------------------------------------------
+LittleEndian();
+local int i;
+
+typedef struct (uint32 stride) {
+    ubyte params[0xD0] <comment="not decoded">;
+    if (stride == 0x110) {
+        char name[0x40];
+    } else if (stride == 0x190) {
+        char name[0x40];
+        char name1[0x40];
+        char name2[0x40];
+    } else {
+        ubyte rest[stride - 0xD0];
+    }
+} ShotRow <read=ReadShot>;
+string ReadShot(ShotRow &r) {
+    if (exists(r.name)) return r.name;
+    return "";
+}
+
+uint32 count;
+uint32 stride <format=hex>;
+uint32 a, b;
+for (i = 0; i < count; i++)
+    ShotRow row(stride);

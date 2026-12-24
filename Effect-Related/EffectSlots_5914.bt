@@ -1,0 +1,44 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: EffectSlots_5914.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: entry 5914 (0x171A) = map gimmick / stage-ambient effect slots ("type 3" file)
+//  Category: File Format
+//   History: 1.0 12/04/26 created from BattleVFX_LoadNameIndexAndMapFxSlots 0x7100455620
+//------------------------------------------------
+// {u32 3, u32 offA, u32 offB, u32 offC}; A = 512 x 8-byte params, B = 512 x 4 bytes,
+// C = {u32 512, u32 ?, u64 table offset (from C)} + 512 u64 name offsets (relative to the
+// string area right after the table). 113 names used (IO/fort markers, pots, torches...).
+//------------------------------------------------
+LittleEndian();
+local int i;
+local int64 strBase;
+
+typedef struct (int idx) {
+    local int slot = idx;
+    string name;
+} SlotName <read=ReadSlotName>;
+string ReadSlotName(SlotName &e) { return Str("%d: %s", e.slot, e.name); }
+
+uint32 type <comment="3">;
+uint32 offA <format=hex>;
+uint32 offB <format=hex>;
+uint32 offC <format=hex>;
+
+FSeek(offA);
+struct { byte p[8] <comment="not decoded">; } paramsA[512];
+FSeek(offB);
+struct { ubyte b[4]; } paramsB[512];
+FSeek(offC);
+uint32 nameCount;
+uint32 unkC4 <format=hex>;
+uint64 tableOffset <comment="relative to offC">;
+FSeek(offC + tableOffset);
+uint64 nameOffsets[nameCount] <format=hex>;
+strBase = FTell();
+for (i = 0; i < nameCount; i++) {
+    FSeek(strBase + nameOffsets[i]);
+    SlotName entry(i);
+}

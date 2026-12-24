@@ -1,0 +1,100 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: DCL0.bt
+//   Authors: niltwill
+//   Version: 1.1
+//   Purpose: DCL0 placement lists, three record kinds (record size = (list size - 16) / count):
+//            336 B map effect emitters (2803-2863)
+//             96 B decals: the DCL0 in slot 0 of the decal packages 2597-2737, slots 1+ = G1T
+//             64 B box volumes = stage collision info (2904-2942, SXXX-CollisionInfo.bin.gz)
+//  Category: File Format
+// File Mask: *.dcl;*-CollisionInfo.bin
+//   History: 1.0 12/04/26 created (loader not found yet; layout from samples)
+//            1.1 12/04/26 decal records, decal packages, collision info (samples 2626, 2923, S018)
+//------------------------------------------------
+// Opens a bare DCL0 file or a decal package (entry block whose slot 0 is a DCL0).
+// Package 2626: 10 decals, 4 G1T slots (GT1G1600). Collision info S018: 107 boxes; 2923: 119.
+//------------------------------------------------
+LittleEndian();
+local int i;
+
+typedef struct {
+    char name[256] <comment="VFX name from VFX_InitGlobalStringRegistry, e.g. 100_BMAP_torch">;
+    float position[4];
+    float rotation[4] <comment="quaternion">;
+    float scale[4];
+    uint32 flag;
+    uint32 pad[3];
+} DclEmitter <read=ReadEmitter>;
+string ReadEmitter(DclEmitter &e) { return e.name; }
+
+typedef struct {
+    float position[4] <comment="x, y, z, 1">;
+    float rotation[4] <comment="quaternion (rotation about Y in 2626)">;
+    float extents[4] <comment="projector box size (2626: 1000, 500, 1000)">;
+    float colour[4] <comment="RGBA, 1 = unchanged [?]">;
+    float f40 <comment="1.0 in 2626">;
+    float f44 <comment="60.0 in 2626: angle limit in degrees [?]">;
+    float f48 <comment="1.0">;
+    float f4C <comment="1.0">;
+    uint32 u50;
+    uint32 u54;
+    uint32 flags <format=hex, comment="0x80 in 2626">;
+    uint32 u5C;
+} DclDecal <read=ReadDecal>;
+string ReadDecal(DclDecal &d) { return Str("(%.0f, %.0f, %.0f)", d.position[0], d.position[1], d.position[2]); }
+
+typedef struct {
+    float position[4] <comment="x, y, z, 1">;
+    float rotation[4] <comment="quaternion">;
+    float halfExtents[4] <comment="500-4500 in samples">;
+    float pad[4];
+} DclBox <read=ReadBox>;
+string ReadBox(DclBox &b) { return Str("(%.0f, %.0f, %.0f) +-(%.0f, %.0f, %.0f)", b.position[0], b.position[1], b.position[2], b.halfExtents[0], b.halfExtents[1], b.halfExtents[2]); }
+
+local int64 g_recSize;
+typedef struct {
+    ubyte data[g_recSize];
+} DclRawRecord;
+
+typedef struct (int64 listSize) {
+    char magic[4] <comment="DCL0">;
+    ubyte sig[4] <comment="0D 0A 1A 00 (PNG-style)">;
+    uint16 version <comment="1">;
+    uint16 count;
+    uint32 pad;
+    local int kind = 0;
+    g_recSize = 0;
+    if (count > 0) g_recSize = (listSize - 16) / count;
+    if (count == 0) { }
+    else if (g_recSize == 336) { kind = 1; DclEmitter emitters[count]; }
+    else if (g_recSize == 96) { kind = 2; DclDecal decals[count]; }
+    else if (g_recSize == 64) { kind = 3; DclBox boxes[count]; }
+    else {
+        DclRawRecord records[count] <optimize=true>;
+        Printf("Unknown DCL0 record size %d\n", g_recSize);
+    }
+} DclList <read=ReadDclList>;
+string ReadDclList(DclList &l) {
+    if (l.count == 0) return "empty";
+    if (l.kind == 1) return Str("%d emitters", l.count);
+    if (l.kind == 2) return Str("%d decals", l.count);
+    if (l.kind == 3) return Str("%d boxes", l.count);
+    return Str("%d records", l.count);
+}
+
+if (ReadUInt(0) == 0x304C4344) {          // "DCL0"
+    DclList list(FileSize()) <open=true>;
+} else {
+    // decal package: entry block, slot 0 = DCL0, other slots = G1T textures
+    uint32 slotCount;
+    struct { uint32 offset <format=hex>; uint32 size <format=hex>; } slots[slotCount];
+    for (i = 0; i < slotCount; i++) {
+        FSeek(slots[i].offset);
+        if (slots[i].size >= 16 && ReadUInt(slots[i].offset) == 0x304C4344)
+            DclList list(slots[i].size) <open=true>;
+        else if (slots[i].size > 0)
+            struct { ubyte data[slots[i].size]; } texture <comment="G1T (open with G1T.bt)">;
+    }
+}

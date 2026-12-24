@@ -1,0 +1,38 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: UnitHighlight_5908.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: entry 5908 (0x1714) = unit highlight colours (the enemy red pulse), 100 x 0x20 rows
+//  Category: File Format
+//   History: 1.0 12/04/26 created from UnitHighlight_EvalColor 0x7100013B10
+//------------------------------------------------
+// Cycle: hold A -> fade to B -> hold B -> fade back to A; scaled by camera distance.
+// Ids used by map units: 0 none, 20 hostile, 21 vt+0x180 case, 22 flagged hostile,
+// 23/24/25 the same on special tiles. Ids 20 and 22-25 share one global timer.
+//------------------------------------------------
+LittleEndian();
+local int i;
+
+typedef struct {
+    local int id = i;
+    uint16 colourA[4] <comment="RGBA x 0.01">;
+    uint16 colourB[4] <comment="RGBA x 0.01">;
+    int16 fade <comment="fade time; negative = colour A only">;
+    uint16 holdA;
+    uint16 holdB;
+    uint16 flags <comment="bits 0-3 -> four output bytes">;
+    ubyte pad[8];
+} HighlightRow <read=ReadHL>;
+string ReadHL(HighlightRow &r) {
+    return Str("%d: A(%d,%d,%d,%d) B(%d,%d,%d,%d) fade %d", r.id,
+        r.colourA[0], r.colourA[1], r.colourA[2], r.colourA[3],
+        r.colourB[0], r.colourB[1], r.colourB[2], r.colourB[3], r.fade);
+}
+
+uint32 count;
+uint32 stride <format=hex, comment="0x20">;
+uint32 a, b;
+for (i = 0; i < count; i++)
+    HighlightRow row;

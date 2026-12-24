@@ -1,0 +1,537 @@
+//------------------------------------------------
+//--- 010 Editor v9.0.2 Binary Template
+//
+//      File: KTSR.bt
+//   Authors: DeathChaos, 0Liam, Raytwo, niltwill
+//   Version: 1.05
+//   Purpose: Parse KTSR files
+//   Category: File Format
+//   File Mask: *.ktsl2stbin, *.ktsl2asbin, *.ktsl2gcbin, *.bin
+//   ID Bytes: KTSR
+//   History:
+//   1.00    2019-08-05  DeathChaos - started this
+//   1.01    2019-08-06  DeathChaos - Minor Code Cleanup
+//   1.02    2019-08-19  0Liam      - Added support for other KTSR types and refactored code
+//   1.03    2019-11-23  Raytwo     - Added information about some sections
+//   1.04    2020-01-08  0Liam      - Updated for consistency
+//   1.05    2026-12-07  niltwill   - Header +0x0A is the format version (not console type),
+//                                   ktsl2gcbin (GlobalConfig),
+//                                   Fixed channelCount typo in the KTSS branch.
+//
+//   GlobalConfig records are walked by size from 0x40 until type 0 / end of file.
+//   Object ids are a hash of the object's name (same name -> same id; algorithm unknown).
+//   [?] = meaning guessed, [inferred] = named from how the file uses it.
+//------------------------------------------------
+
+LittleEndian();
+DisplayFormatHex();
+
+typedef enum <uint32> {
+    KTSR_STBIN = 0xFCDD9402,   // ktsl2stbin: stream data
+    KTSR_ASBIN = 0x1A487B77,   // ktsl2asbin: sound metadata
+    KTSR_GCBIN = 0x9EE638C6    // ktsl2gcbin: GlobalConfig (mix graph)
+} KTSR_TYPE;
+
+struct {
+    char magic[0x4] <name="Magic">;
+    KTSR_TYPE type_id <name="Type ID">;
+    uint16 flags <name="Flags", comment="Must be 1 or the file is rejected">;
+    uint16 version <name="Format Version", comment="Engine accepts 0x100,0x101,0x200,0x201,0x300-0x302,0x400,0x500,0x510,0x520; FE3H = 0x400">;
+    uint32 game_id <name="Game ID", comment="GC: copied to ctx+0x2E0">;
+    uint64 unk_10 <comment="GC: copied to ctx+0x2E8">;
+    uint32 size_18 <name="Size (0x18)", comment="Equals file size in GlobalConfig">;
+    uint32 file_size <name="File Size", comment="KtslManager_LoadGlobalConfig allocates and reads this much">;
+} ktsr <bgcolor=cYellow, size=0x40>;
+
+typedef struct GCADPCMSTREAM
+    {
+        local int locptr = FTell();
+        uint sectionMagic<name="Magic", format=hex>;
+        uint sizeof_AudioFile<name="Audio Data size (Total File Size - 0x20)",format=hex>;
+        uint fileLinkID<name="File Link ID",format=hex>;
+        uint channels<name="Number of Channels">;
+        uint unk_0x30;
+        uint sample_rate<name="Sample Rate">;
+        uint sound_duration<name="Duration = numOfSamples - (numOfSamples/0x8)">;
+        uint unk_0x3c;
+        int alwaysFF<name="Always 0xFFFFFFFF">;
+        uint unk_0x44;
+        uint dsp_info_pointer;
+        uint dsp_info_size;
+        uint stream_pointer_table_pointer;
+        uint stream_size_table_pointer;
+        FSeek(locptr + dsp_info_pointer);
+        struct DSP_Info
+        {
+            uint sound_duration<name="Duration = numOfSamples - (numOfSamples/0x8)">;
+            uint sampleCount;
+            uint sample_rate<name="Sample Rate">;
+            uint unk_0x10;
+            uint unk_0x14;
+            uint clippedSampleCount;
+            uint unk_0x1c;
+            ushort coef[8 * 2]<name="DSP Coefficient">;
+            byte KTPadding[0x24]<name="Padding">;
+        }dsp_info[channels];
+        FSeek(locptr + stream_pointer_table_pointer);
+        int stream_pointers[channels];
+        FSeek(locptr + stream_size_table_pointer);
+        int stream_sizes[channels];
+        local int j = 0;
+        for(j = 0; j < channels; ++j) {
+            FSeek(locptr + stream_pointers[j]);
+            struct Stream_Data {
+                byte stream[stream_sizes[j]];
+            } stream<optimize=false>;
+        }
+    } GCADPCMStream;
+
+struct SECTION {
+    uint32 type_id <name="Type ID">;
+    uint32 section_size <name="Section Size">;
+    if (type_id == 0x15F4D409) { // ktss_section (inside ktsl2stbin)
+        uint32 link_id <name="Link ID">;
+        uint32 unknown_1;
+        uint32 kns_size <name="KNS Size">;
+        ubyte padding_1[0x2C];
+    } else if (type_id == 0x368C88BD) { // info_section (inside ktsl2asbin)
+        uint32 link_id <name="Link ID">;
+        uint16 channel_count <name="Channel Count">;
+        uint16 layer_count <name="Layer Count">;
+        uint32 padding_1;
+        uint32 cancel <name="Cancel">;
+        ubyte unknown_1[section_size - 0x18];
+    } else if (type_id == 0xA8DB7261) { // padding_section (inside ktsl2asbin)
+        ubyte padding_1[section_size - 0x8];
+    } else if (type_id == 0x70CBCCC5 && section_size == 0x60) // info2_section (inside ktsl2asbin, linked to ktsl2stbin)
+    {
+        uint32 link_id <name="Link ID">;
+        ubyte unknown_1[0x10];
+        uint32 header_size <name="Header Size">;
+        uint32 type_id_2 <name="Type ID 2">;
+        uint32 section_size_2 <name="Section Size 2">;
+        uint32 unknown_2;
+        uint32 channel_count <name="Channel Count">;
+        uint32 transition_related <name="Transition Related">;
+        uint32 unknown_3;
+        uint32 sample_rate <name="Sample Rate">;
+        uint32 sample_count <name="Sample Count">;
+        uint32 unknown_4;
+        uint32 loop_start <name="Loop Start">;
+        ubyte unknown_5[0xC];
+        uint32 ktss_offset <name="KTSS Offset">;
+        uint32 ktss_size <name="KTSS Size">;
+        uint32 unknown_6;
+    } else { // unknown (type ID not seen before)
+        uint32 link_id <name="Link ID">;
+        ubyte unknown_1[section_size - 0xC];
+    };
+};
+
+// -------------------------
+// GlobalConfig (ktsl2gcbin)
+// -------------------------
+
+string GcHashName(uint32 h) {
+    switch (h) {
+        // buses
+        case 0xAE27C404: return "Bus_Reverb_VOICE";
+        case 0xFB5D1A78: return "Bus_VOICE_EQ";
+        case 0xEC485C8A: return "Bus_DuckingTrig_JINGLE";
+        case 0xC58A06F7: return "Bus_DuckingComp_JINGLE";
+        case 0xA96D9C20: return "Bus_Reverb_SE";
+        case 0x8F89D1C7: return "Bus_DuckingTrig_VOICE";
+        case 0x68CB7C34: return "Bus_DuckingComp_VOICE";
+        case 0x71A88E84: return "Bus_MixAll";
+        case 0x1C0D0A01: return "Bus_Master";
+        // categories (DuckingTrig_* ids are shared with the effects of the same name)
+        case 0xD8AEB69E: return "MovieSE";
+        case 0x294C3B4B: return "DuckingTrig_JINGLE";
+        case 0xDD6CE661: return "SystemSE";
+        case 0x616BD708: return "DuckingTrig_VOICE";
+        case 0x00010D12: return "SE";
+        case 0x00241318: return "BGM";
+        case 0x30571E3F: return "Default";
+        // play groups
+        case 0x001F3260: return "MOB";
+        case 0x04A8A16E: return "DOOR";
+        case 0xB7DB4B73: return "AV_MONO";
+        case 0x594290A5: return "SE_PTV";
+        case 0xBE68F77E: return "AMBIENCE";
+        case 0x00014AB5: return "AV";
+        case 0xDA50201E: return "SYSTEM_SE";
+        case 0xD9A65AF7: return "EVENT_SE";
+        case 0x7990EBAE: return "VOICE";
+        case 0x394634B6: return "ACTION_HIT_PlayGroup";
+        case 0x814190F9: return "FT_STAGE_PlayGroup";
+        // effects / presets
+        case 0x0CB62438: return "DuckingComp_JINGLE";
+        case 0x44D5BFF5: return "DuckingComp_VOICE";
+        case 0x04592039: return "VOICE_EQ";
+        case 0xD8BD4BC2: return "Reverb_OFF";
+        case 0xC242871F: return "SYS_CAVE";
+        case 0xE398D97E: return "SYS_LARGEHALL";
+        case 0x038B6200: return "SYS_MEDIUMHALL";
+        case 0x584F9828: return "SYS_PLAIN";
+        case 0x8B6DB3ED: return "SYS_ROOM";
+        // volume groups (no names in the file)
+        case 0x48E20C79: return "VolGroup_Movie [inferred]";
+        case 0x431BF969: return "VolGroup_ReverbReturn [inferred]";
+        case 0x488797B7: return "VolGroup_Voice [inferred]";
+        case 0x55CC05A9: return "VolGroup_SE [inferred]";
+        case 0x63B82D61: return "VolGroup_Music [inferred]";
+        case 0xD6843151: return "VolGroup_5 [unused by categories]";
+        // effect types
+        case 0xA6A39905: return "FX_Compressor [?]";
+        case 0xC28A0B3E: return "FX_DuckTrigger [?]";
+        case 0x5634F60E: return "FX_EQ4Band";
+        case 0x5EA216D1: return "FX_I3DL2Reverb";
+        // output params (block 0x009E4D89)
+        case 0x972087A7: return "OutParam_34 [?]";
+        case 0xF063A9ED: return "OutParam_38 [?]";
+        case 0xE0598312: return "OutParam_3C [?]";
+    }
+    return "";
+}
+
+typedef uint32 GCHASH <format=hex, read=ReadGcHash>;
+string ReadGcHash(GCHASH h) {
+    string n = GcHashName(h);
+    if (n == "") return Str("%08X", h);
+    return Str("%08X %s", h, n);
+}
+
+float DbOf(float v) { return v > 0 ? 20.0 * Log(v) / Log(10.0) : -999.0; }
+string ReadGain(float v) { return Str("%.4g (%.1f dB)", v, DbOf(v)); }
+typedef float GAIN <read=ReadGain>;
+string ReadMb(int32 v) { return Str("%d mB (%.1f dB)", v, v / 100.0); }
+typedef int32 MILLIBEL <read=ReadMb>;
+
+typedef enum <uint32> {
+    GC_MIXGRAPH = 0xE0736214,  // buses, volume groups, 3D curves, slot groups (KTSL2_GC_BuildMixGraph)
+    GC_OUTPUT = 0x009E4D89,  // output buses + global params (KTSL2_GC_BuildRendererParams)
+    GC_CATEGORY = 0x3CC43F64,  // sound category: bus sends + volume groups -> tree ctx+0x848
+    GC_CATEGORY_EXT = 0xF96787ED,  // category + extra hash list (+0x2C/+0x30); not in FE3H
+    GC_PLAYGROUP = 0xFDBC6FE2,  // voice limit group -> KTSL2_PlayGroupNode_Init, tree ctx+0x878
+    GC_EFFECT = 0x6D8C8F46,  // effect on a bus -> tree ctx+0x858
+    GC_EFFECT_PRESET = 0xBFC43B5D,  // effect preset for one or more buses (reverb rooms) -> tree ctx+0x858
+    GC_64BB7179 = 0x64BB7179,  // -> tree ctx+0x868; not in FE3H
+    GC_7F174B1B = 0x7F174B1B,  // -> tree ctx+0x888; not in FE3H
+    GC_250FDA33 = 0x250FDA33,  // -> lists by subtype at +0x08; not in FE3H
+    GC_B4043521 = 0xB4043521,  // -> list ctx+0x8A8; not in FE3H
+    GC_3839EE60 = 0x3839EE60   // skipped by the loader
+} GC_RECORD_TYPE;
+
+typedef enum <uint32> {
+    BUS_TYPE0 = 0,  // 0x98-byte effect slot
+    BUS_REVERB = 1,
+    BUS_MIX = 2,  // 0x70-byte slot
+    BUS_EQ = 3,
+    BUS_DUCK_TRIG = 4,  // sidechain trigger [?]
+    BUS_DUCK_COMP = 5,  // compressor, 0x70-byte slot
+    BUS_TYPE6 = 6,  // 0x70-byte slot
+    BUS_MASTER = 7   // 0xD8 / 0x5ADC slot
+} GC_BUS_TYPE;
+
+// mix graph (0xE0736214)
+typedef struct {
+    local int64 b = FTell();
+    GCHASH id;
+    char name[0x20];
+    GC_BUS_TYPE type <comment="Max mode per type: table 0x7100CBAA00">;
+    uint32 mode <comment="+0x28, bounded by the type table; 0 in FE3H">;
+    uint32 unk_2C <comment="1 (0 on Bus_DuckingComp_VOICE)">;
+    uint32 unk_30 <comment="1 (0 on Bus_Master)">;
+    int32 dest_bus <name="Destination bus index", comment="-1 = none (master)">;
+    uint32 unk_38[3];
+    GAIN volume;
+    uint32 volgroup_count;
+    uint32 volgroup_offset <comment="from bus start">;
+    if (volgroup_count) {
+        FSeek(b + volgroup_offset);
+        GCHASH volgroup[volgroup_count];
+    }
+} GC_BUS <read=ReadGcBus>;
+string ReadGcBus(GC_BUS &x) { return Str("%s (%s) -> %d", x.name, EnumToString(x.type), x.dest_bus); }
+
+typedef struct {
+    GCHASH id;
+    GAIN volume <comment="Runtime node: current/target volume">;
+    GAIN scale <comment="Runtime node +0x48; effective = volume * scale">;
+} GC_VOLGROUP <read=ReadGcVolGroup>;
+string ReadGcVolGroup(GC_VOLGROUP &x) { return Str("%s %s", ReadGcHash(x.id), ReadGain(x.volume)); }
+
+typedef struct {
+    GCHASH id;
+    float f_04 <comment="316.2 [?] min distance">;
+    float f_08 <comment="100000 [?] max distance">;
+    GAIN f_0C;
+    float f_10;
+    float f_14;
+    GAIN f_18;
+    float f_1C;
+    uint32 u_20 <comment="16">;
+} GC_CURVE <comment="3D attenuation config [?]; used only when ctx+0x618 is set; expanded to header unk_18 points">;
+
+typedef struct {
+    GCHASH id;
+    uint32 count <comment="runtime slots of 0x28 each; sum -> renderer param +0x50">;
+} GC_SLOTGROUP;
+
+typedef struct {
+    local int64 s = FTell();
+    GC_RECORD_TYPE type;
+    uint32 size;
+    uint32 output_channels <comment="6 = 5.1, 2 = stereo (selects effect channel layout)">;
+    uint32 bus_count;
+    uint32 bus_table_offset;
+    uint32 unk_14 <comment="-> renderer param +0x48 and +0x5C">;
+    uint32 unk_18 <comment="-> renderer param +0x40; also the point count of each 3D curve (50)">;
+    uint32 unk_1C <comment="-> renderer param +0x4C">;
+    uint32 volgroup_count;
+    uint32 volgroup_offset;
+    uint32 curve_count;
+    uint32 curve_offset;
+    uint32 unk_30 <comment="-> renderer param +0x54">;
+    uint32 unk_34 <comment="-> renderer param +0x58">;
+    uint32 unk_38 <comment="-> renderer param +0x60">;
+    uint32 slotgroup_count;
+    uint32 slotgroup_offset;
+    float f_44;
+    float f_48;
+    uint32 id_list_count;
+    uint32 id_list_offset;
+    float f_54;
+    uint32 ext_count <comment="records -> ctx+0x6D8 (bus-hash lists); 0 in FE3H">;
+    uint32 ext_offset;
+
+    FSeek(s + bus_table_offset);
+    uint32 bus_offsets[bus_count] <comment="from section start">;
+    local int i;
+    for (i = 0; i < bus_count; i++) {
+        FSeek(s + bus_offsets[i]);
+        GC_BUS bus;
+    }
+    if (volgroup_count) { FSeek(s + volgroup_offset); GC_VOLGROUP volgroup[volgroup_count]; }
+    if (curve_count) { FSeek(s + curve_offset); GC_CURVE curve[curve_count]; }
+    if (slotgroup_count) { FSeek(s + slotgroup_offset); GC_SLOTGROUP slotgroup[slotgroup_count]; }
+    if (id_list_count) { FSeek(s + id_list_offset); GCHASH id_list[id_list_count] <comment="all effects, ducking categories and reverb presets except Reverb_OFF; purpose open">; }
+    FSeek(s + size);
+} GC_MIXGRAPH_SECTION;
+
+// output (0x009E4D89)
+typedef struct {
+    local int64 s = FTell();
+    GC_RECORD_TYPE type;
+    uint32 size;
+    uint32 output_channels  <comment="-> renderer param +0x24">;
+    uint32 out_bus_count;
+    uint32 out_bus_offset;
+    uint32 param_count;
+    uint32 param_key_offset;
+    uint32 param_value_offset;
+    if (out_bus_count) { FSeek(s + out_bus_offset); GCHASH out_bus[out_bus_count] <comment="-> bitmask of bus indices, renderer param +0x30">; }
+    if (param_count)   { FSeek(s + param_key_offset); GCHASH param_key[param_count] <comment="0x972087A7 -> +0x34, 0xF063A9ED -> +0x38, 0xE0598312 -> +0x3C">;
+                         FSeek(s + param_value_offset); GAIN param_value[param_count]; }
+    FSeek(s + size);
+} GC_OUTPUT_SECTION;
+
+// category (0x3CC43F64 / 0xF96787ED)
+typedef struct {
+    local int64 s = FTell();
+    GC_RECORD_TYPE type;
+    uint32 size;
+    GCHASH id;
+    uint32 bus_count;
+    uint32 bus_offset;
+    uint32 send_volume_offset;
+    uint32 send_flag_offset;
+    uint32 volgroup_count <comment="resolved to a bitmask + volume product at load">;
+    uint32 volgroup_offset;
+    uint32 name_offset;
+    if (type == GC_CATEGORY_EXT) {
+        uint32 ext_count;
+        uint32 ext_offset;
+    }
+    FSeek(s + name_offset); string name;
+    FSeek(s + bus_offset); GCHASH bus[bus_count];
+    FSeek(s + send_volume_offset); GAIN send_volume[bus_count];
+    FSeek(s + send_flag_offset); ubyte send_flag[bus_count] <comment="1 on reverb sends [?]">;
+    if (volgroup_count) { FSeek(s + volgroup_offset); GCHASH volgroup[volgroup_count]; }
+    FSeek(s + size);
+} GC_CATEGORY_REC <read=ReadGcCat>;
+
+// play group (0xFDBC6FE2)
+typedef struct {
+    local int64 s = FTell();
+    GC_RECORD_TYPE type;
+    uint32 size;
+    uint32 unk_08;
+    GCHASH id;
+    uint32 voice_limit <comment="max simultaneous voices (node+0x44)">;
+    uint32 name_offset;
+    FSeek(s + name_offset); string name;
+    FSeek(s + size);
+} GC_PLAYGROUP_REC <read=ReadGcPlayGroup>;
+string ReadGcPlayGroup(GC_PLAYGROUP_REC &x) { return Str("%s (limit %u)", x.name, x.voice_limit); }
+
+// effect parameter blocks
+typedef struct {
+    MILLIBEL room;
+    MILLIBEL room_hf;
+    float decay_time <comment="s">;
+    float decay_hf_ratio;
+    MILLIBEL reflections;
+    float reflections_delay <comment="s">;
+    MILLIBEL reverb;
+    float reverb_delay <comment="s">;
+    float diffusion <comment="%">;
+    float density <comment="%">;
+    float hf_reference <comment="Hz">;
+} I3DL2_PARAMS;
+
+typedef struct {
+    uint32 filter_type <comment="6 / 8 / 7 in VOICE_EQ: low cut?, peak, high cut? [?]">;
+    float frequency <comment="Hz">;
+    float q;
+    GAIN gain;
+} EQ_BAND;
+
+typedef struct (uint32 fxtype, uint32 psize) {
+    if (fxtype == 0x5EA216D1 && psize >= 0x2C) {
+        I3DL2_PARAMS i3dl2;
+    } else if (fxtype == 0x5634F60E) {
+        EQ_BAND band[psize / 0x10];
+    } else if (fxtype == 0xA6A39905 && psize >= 0x14) {
+        GAIN  threshold <comment="[?]">;
+        float p1 <comment="0.7 [?]">;
+        float p2 <comment="0.5 [?]">;
+        float p3 <comment="[?]">;
+        float p4 <comment="[?]">;
+    } else if (fxtype == 0xC28A0B3E && psize >= 0x8) {
+        GAIN  threshold <comment="[?]">;
+        float p1 <comment="0 (JINGLE) / 1 (VOICE) [?]">;
+    } else {
+        float value[psize / 4];
+    }
+} GC_FX_PARAMS;
+
+// effect (0x6D8C8F46)
+typedef struct {
+    local int64 s = FTell();
+    GC_RECORD_TYPE type;
+    uint32 size;
+    GCHASH id;
+    GCHASH bus;
+    GCHASH effect_type;
+    uint32 param_offset;
+    uint32 param_size;
+    uint32 name_offset;
+    FSeek(s + name_offset); string name;
+    FSeek(s + param_offset); GC_FX_PARAMS params(effect_type, param_size);
+    FSeek(s + size);
+} GC_EFFECT_REC <read=ReadGcFx>;
+
+// effect preset (0xBFC43B5D)
+typedef struct {
+    local int64 s = FTell();
+    GC_RECORD_TYPE type;
+    uint32 size;
+    GCHASH id;
+    GCHASH bus;
+    GCHASH effect_type;
+    uint32 param_offset;
+    uint32 param_size;
+    uint32 param_size_2 <comment="equals param_size in FE3H">;
+    uint32 extra_bus_count;
+    uint32 extra_bus_offset;
+    if (extra_bus_count) { FSeek(s + extra_bus_offset); GCHASH extra_bus[extra_bus_count]; }
+    string name;
+    FSeek(s + param_offset); GC_FX_PARAMS params(effect_type, param_size);
+    FSeek(s + size);
+} GC_PRESET_REC <read=ReadGcPreset>;
+
+string ReadGcCat(GC_CATEGORY_REC &x) { return x.name; }
+string ReadGcFx(GC_EFFECT_REC &x) { return x.name; }
+string ReadGcPreset(GC_PRESET_REC &x) { return x.name; }
+
+typedef struct {
+    GC_RECORD_TYPE type;
+    uint32 size;
+    if (size > 8) ubyte data[size - 8];
+} GC_UNKNOWN_REC;
+
+if (ktsr.type_id == KTSR_STBIN) {
+    local TFindResults ktss = FindAll("KTSS");
+    struct {
+        SECTION ktss_section <name="KTSS Section", bgcolor=cRed>;
+        char magic[0x4] <name="Magic">;
+        uint32 section_size <name="Section Size">;
+        ubyte padding_1[0x20 - FTell() % 0x20];
+        ubyte codec_id <name="Codec ID">;
+        ubyte unknown_1;
+        ubyte unknown_2;
+        ubyte unknown_3;
+        uint32 codec_start_offset <name="Codec Start Offset">;
+        ubyte layer_count <name="Layer Count">;
+        ubyte channel_count <name="Channel Count">;
+        uint16 unknown_4;
+        uint32 sample_rate <name="Sample Rate", comment="The frequency at which the KTSS is read">;
+        uint32 sample_count <name="Sample Count">;
+        uint32 loop_start_sample <name="Loop Start Sample", comment="In sample block">;
+        uint32 loop_length <name="Loop Length", comment="In sample block">;
+        uint32 padding_2;
+        uint32 audio_offset <name="Audio Offset">;
+        uint32 audio_size <name="Audio Size">;
+        uint32 unknown_5;
+        uint32 packet_count <name="Packet Count">;
+        uint16 packet_size <name="Packet Size">;
+        uint16 unknown_6 <comment="Always 0x3C0 so far">;
+        uint32 input_sample_rate <name="Input Sample Rate", comment="The frequency the original file was using">;
+        uint16 skip <name="Skip", comment="Initial delay">;
+        ubyte stream_count <name="Stream Count">;
+        ubyte coupled_count <name="Coupled Count">;
+        ubyte channel_mapping_family[channel_count] <name="Channel Mapping Family">;
+        ubyte padding_3[0x70 - FTell() % 0x70];
+        struct {
+            BigEndian();
+            uint32 size <name="Size">;
+            LittleEndian();
+            uint32 unknown_1;
+            ubyte content[size] <name="Content">;
+        } packet[packet_count] <name="Packet", optimize=false>;
+    } ktss[ktss.count] <name="KTSS", optimize=false>;
+} else if (ktsr.type_id == KTSR_ASBIN) {
+    local TFindResults info = FindAll(0x368C88BD);
+    local TFindResults padding = FindAll(0xA8DB7261);
+    local TFindResults info2 = FindAll(0x70CBCCC5);
+    SECTION info_section[info.count] <name="Info Section", optimize=false, bgcolor=cRed>;
+    SECTION padding_section[padding.count] <name="Padding Section", optimize=false, bgcolor=cBlue>;
+    SECTION info2_section[info2.count] <name="Info2 Section", optimize=false, bgcolor=cGreen>;
+} else if (ktsr.type_id == KTSR_GCBIN) {
+    // Sequential walk, as KTSL2_LoadAudioGraphResource does
+    local int64  pos = 0x40;
+    local int64  end = ktsr.file_size < FileSize() ? ktsr.file_size : FileSize();
+    local uint32 t, sz;
+    while (pos + 8 <= end) {
+        t  = ReadUInt(pos);
+        sz = ReadUInt(pos + 4);
+        if (t == 0 || sz < 8) break;
+        FSeek(pos);
+        switch (t) {
+            case GC_MIXGRAPH: GC_MIXGRAPH_SECTION mix_graph <bgcolor=cLtYellow>; break;
+            case GC_OUTPUT: GC_OUTPUT_SECTION output <bgcolor=cLtGreen>; break;
+            case GC_CATEGORY:
+            case GC_CATEGORY_EXT: GC_CATEGORY_REC category <bgcolor=cLtBlue>; break;
+            case GC_PLAYGROUP: GC_PLAYGROUP_REC play_group <bgcolor=cLtGray>; break;
+            case GC_EFFECT: GC_EFFECT_REC effect <bgcolor=cLtRed>; break;
+            case GC_EFFECT_PRESET: GC_PRESET_REC preset <bgcolor=cLtPurple>; break;
+            default: GC_UNKNOWN_REC unknown_rec <bgcolor=cSilver>; break;
+        }
+        pos += sz;
+    }
+    if (pos < FileSize()) {
+        FSeek(pos);
+        ubyte padding_end[FileSize() - pos] <bgcolor=cLtGreen>;
+    }
+}

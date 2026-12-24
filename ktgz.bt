@@ -26,8 +26,17 @@ struct KTGz {
         position = (FTell() + 0x7F) & ~0x7F;
         FSeek(position);
         struct Partition {
-            int32 size<bgcolor=cSilver>;
-            byte data[size]<bgcolor=cRed>;
+            // [RE] BinGz_DecompressKtGz 0x71004A4200: the size-table entry decides the block type.
+            //   entry <  expected: u32 csize + zlib data (entry = csize + 4)
+            //   entry >= expected: stored raw, NO csize prefix, 'expected' bytes copied as-is
+            local int32 expected = (n == header.PartitionCount - 1) ? header.FileSize - n * header.PartitionSize : header.PartitionSize;
+            local int isRaw = (header.PartitionValues[n] >= expected);
+            if (isRaw) {
+                byte rawData[expected]<bgcolor=cYellow>;
+            } else {
+                int32 size<bgcolor=cSilver>;
+                byte data[size]<bgcolor=cRed>; // zlib
+            }
         }partition;
     };
 }ktgz;

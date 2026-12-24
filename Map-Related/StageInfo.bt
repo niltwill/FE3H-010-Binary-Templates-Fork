@@ -1,0 +1,100 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: StageInfo.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: SXXX-Info.bin = stage info (558 + map; DLC 0x8972 + map): 250-unit cell grid
+//            (terrain, lighting area, zone), per-area visibility masks, zone records, _COK quads
+//  Category: File Format
+// File Mask: *-Info.bin
+//   History: 1.0 12/04/26 created from Stage_Load 0x71005B09D0 and the Stage_* getters
+//------------------------------------------------
+// Entry block with 3 slots: 0 = INFO header (0xA40, copied to Stage +0x40),
+// 1 = _COK0100 quad list, 2 = cells (width x height x 0x20) + extra records (12 bytes each).
+// Cell index = (z - originZ) * width + (x - originX), cell = 250 world units.
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+#include "../Enum/Misc.bt"
+
+local int i;
+
+typedef struct {
+    ubyte mask[16] <comment="128 bits = object buckets 0-127 drawn from this lighting area">;
+} VisMask128;
+
+typedef struct {
+    ubyte b0 <comment="[?]">;
+    byte envState <comment="Zone/time blender state (Stage_GetZoneEnvState 0x71005B61F0); -1 = preset 0">;
+    ubyte weatherFlag <comment="0 = weather forced clear (Stage_GetZoneWeatherFlag 0x71005B6220); 1 = rain allowed">;
+    ubyte b3 <comment="[?]">;
+} ZoneRecord <read=ReadZone>;
+string ReadZone(ZoneRecord &z) { return Str("env %d, weather %d", z.envState, z.weatherFlag); }
+
+typedef struct {
+    char magic[4] <comment="shows OFNI: the u32 'INFO' stored little-endian">;
+    uint32 version <comment="4">;
+    int32 minusOne;
+    uint16 extraCount <comment="+0x0C number of 12-byte extra records after the cells">;
+    uint16 originX <comment="+0x0E origin cell X">;
+    uint16 originZ <comment="+0x10 origin cell Z">;
+    uint16 width <comment="+0x12 width in cells (250 units each)">;
+    uint16 height <comment="+0x14 height in cells">;
+    ubyte unk16[0x2A] <comment="+0x16..+0x3F [?]">;
+    VisMask128 areaVisMask[128] <comment="+0x40: per lighting-area id, object buckets drawn (Stage +0x80 + id*16, EnvView_GetVisibleGroupMask)">;
+    ZoneRecord zones[128] <comment="+0x840: per zone id">;
+} InfoHeader;
+
+typedef struct {
+    float v0[4];
+    float v1[4];
+    float v2[4];
+    float v3[4];
+} CokQuad;
+
+typedef struct {
+    uint16 unk00;
+    uint16 unk02;
+    uint16 u04 <comment="30000 by default [?]">;
+    uint16 u06;
+    uint16 u08;
+    ubyte edgeType <comment="+0x0A edge / passage type 0-5 (Stage_GetCellEdgeInfo)">;
+    TerrainTile terrainA <comment="+0x0B terrain of half A (Stage_TestCellTerrain)">;
+    TerrainTile terrainB <comment="+0x0C terrain of half B">;
+    ubyte unk0D;
+    ubyte envSplit <comment="+0x0E split type of the env ids (0 none, 2-5 diagonal half)">;
+    ubyte zoneSplit <comment="+0x0F split type of the zone ids">;
+    uint16 u10 <comment="read by path code [?]">;
+    uint16 u12 <comment="read by path code [?]">;
+    uint16 u14;
+    ubyte envId[2] <comment="+0x16/+0x17 lighting area id (Stage_GetCellEnvIndex)">;
+    ubyte zoneId[2] <comment="+0x18/+0x19 zone id (Stage_GetCellZone)">;
+    ubyte u1A[2] <comment="read by path code [?]">;
+    ubyte u1C[4];
+} StageCell;
+
+typedef struct {
+    uint16 cellX, cellZ, index, link0, link1, unkA;
+} ExtraRecord;
+
+EntryBlockHeader block <bgcolor=cLtGreen>;
+
+FSeek(block.entries[0].offset);
+InfoHeader info <bgcolor=cLtYellow, open=true>;
+
+if (block.count > 1 && block.entries[1].size >= 16) {
+    FSeek(block.entries[1].offset);
+    struct {
+        char magic[8] <comment="_COK0100">;
+        uint32 size;
+        uint32 count;
+        if (count > 0) CokQuad quads[count] <comment="w forced to 1 when loaded (StageInfo_LoadKocQuads)">;
+    } cok;
+}
+
+if (block.count > 2) {
+    FSeek(block.entries[2].offset);
+    StageCell cells[info.width * info.height] <optimize=true>;
+    if (info.extraCount > 0)
+        ExtraRecord extra[info.extraCount];
+}

@@ -1,0 +1,14 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: Ramp_554.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: entry 554 = 64-entry ramp (0.01 + i * 0.98/64), copied into the model simulation lists
+//  Category: File Format
+//   History: 1.0 12/04/26 created from EnvBank_LoadGlobal 0x71004D0A40 / ModelSim_ApplyTable554 0x71004D3370
+//------------------------------------------------
+LittleEndian();
+uint32 count <comment="64">;
+uint32 pad[3];
+float values[count];

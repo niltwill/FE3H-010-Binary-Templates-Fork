@@ -1,0 +1,117 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: Scen.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: .scen = stage lighting/environment preset bank (553 global, 661 + map, 721/722 monastery,
+//            764/765 talk events, 774, DLC 0x8988 + map)
+//  Category: File Format
+// File Mask: *.scen
+//  ID Bytes: 53 43 45 4E
+//   History: 1.0 12/04/26 created from EnvBank_LoadFromFile 0x71004CE030 / EnvBank_ParsePreset 0x71004CBCF0
+//------------------------------------------------
+// Slot 0 = bank header. Then resource slots (G1T textures, sky models...) whose number
+// depends on header flags. The LAST 5 * presetCount slots are the presets (5 slots each):
+//   +0 env record (0x800) -> EnvParams, +1 light record (EnvBank_ParseLightRecord),
+//   +2 / +3 0x470 records, +4 optional local light list.
+// Blenders pick preset (state + 1), so state -1 = preset 0.
+// Only the env-record fields named below are confirmed; the rest are raw.
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+
+local int i, presetCount, firstPresetSlot;
+
+typedef struct {
+    uint32 h00, h04, h08;
+    uint32 presetCountMinus1 <comment="+0x0C preset count - 1">;
+    uint32 flag10, flag14, flag18;
+    uint32 skyPairCount <comment="+0x1C sky pairs, 2 slots each (model + texture)">;
+    uint32 texFlag20 <comment="+0x20 one G1T slot (env record +0x180 picks texture)">;
+    uint32 texFlag24 <comment="+0x24 one G1T slot (env record +0x184)">;
+    uint32 flag28, flag2C;
+    uint32 flag30 <comment="+0x30 also builds an extra resource (FUN_71004CED60)">;
+    uint32 flag34;
+    uint32 h38, h3C, h40;
+    uint32 flag44;
+    uint32 flag48 <comment="reserves a slot, skipped">;
+    uint32 flag4C <comment="reserves a slot, skipped">;
+    uint32 h50[4];
+} ScenHeader;
+
+typedef struct {
+    float rgba[4];
+} Vec4;
+
+typedef struct {
+    ubyte r000[0x08];
+    uint32 e008 <comment="-> EnvParams +0x6BC">;
+    ubyte r00C[0x04];
+    ubyte r010[0x170] <comment="+0x10..+0x17F: several blocks -> EnvParams +0x380/+0x390/+0x3D0/+0x520../+0x000/+0x1170/+0xA94/+0x560/+0x6E0...">;
+    int32 texIndex180 <comment="texture index for header flag +0x20 (-1 = none) -> EnvParams +0x428">;
+    int32 texIndex184 <comment="texture index for header flag +0x24 (-1 = none) -> EnvParams +0x438">;
+    ubyte r188[0x3F8] <comment="+0x188..+0x57F">;
+    struct {
+        ubyte r580[0x34];
+        int32 skyId <comment="+0x5B4 sky pair id -> EnvParams +0xC14 (-1 = none)">;
+        float skyAngle <comment="+0x5B8 degrees">;
+        ubyte r5BC[0x04];
+    } skyA <comment="+0x580 sky slot A -> EnvParams +0xBE0">;
+    struct {
+        ubyte raw[0x50];
+    } fog <comment="+0x5C0 fog -> EnvParams +0xCB0 (enable, range, 2 layers)">;
+    struct {
+        ubyte r610[0x34];
+        float angleDeg <comment="+0x644 degrees">;
+        float f648;
+        ubyte r64C[0x04];
+    } sun <comment="+0x610 sun / main light -> EnvParams +0xE20">;
+    ubyte r650[0x1B0] <comment="+0x650..+0x7FF (+0x7D0 quaternion, +0x7F0/+0x7F4 degrees...)">;
+} EnvRecord;
+
+typedef struct (int index) {
+    local int p = index;
+    local int s = firstPresetSlot + index * 5;
+    FSeek(slotOffsets[s]);
+    if (slotSizes[s] >= 0x800) EnvRecord env <comment="slot +0: env record">;
+    else ubyte env[slotSizes[s]];
+    FSeek(slotOffsets[s + 1]);
+    ubyte lightRecord[slotSizes[s + 1]] <comment="slot +1: EnvBank_ParseLightRecord (0x470)">;
+    FSeek(slotOffsets[s + 2]);
+    ubyte record2[slotSizes[s + 2]] <comment="slot +2 (0x470)">;
+    FSeek(slotOffsets[s + 3]);
+    ubyte record3[slotSizes[s + 3]] <comment="slot +3 (0x470): three light blocks at +0x10/+0x40/+0x70">;
+    if (slotSizes[s + 4] > 0) {
+        FSeek(slotOffsets[s + 4]);
+        ubyte localLights[slotSizes[s + 4]] <comment="slot +4: local light list (7 typed counts at +8..+0x20)">;
+    }
+} ScenPreset <read=ReadPreset>;
+string ReadPreset(ScenPreset &p) { return Str("preset %d (blender state %d)", p.p, p.p - 1); }
+
+KTSlotHeader header <bgcolor=cLtGreen>;
+FSeek(header.offsetsPtr);
+uint32 slotOffsets[header.slotCount] <format=hex>;
+FSeek(header.sizesPtr);
+uint32 slotSizes[header.slotCount] <format=hex>;
+
+FSeek(slotOffsets[0]);
+ScenHeader bankHeader <bgcolor=cLtYellow>;
+presetCount = bankHeader.presetCountMinus1 + 1;
+firstPresetSlot = header.slotCount - presetCount * 5;
+
+struct {
+    for (i = 1; i < firstPresetSlot; i++) {
+        FSeek(slotOffsets[i]);
+        struct {
+            local int slot = i;
+            if (slotSizes[i] >= 12) KTG1ChunkHeader chunk;
+            FSeek(slotOffsets[i]);
+            ubyte data[slotSizes[i]];
+        } resource;
+    }
+} resources;
+
+struct {
+    for (i = 0; i < presetCount; i++)
+        ScenPreset preset(i);
+} presets <open=true>;

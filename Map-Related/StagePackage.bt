@@ -1,0 +1,21 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: StagePackage.bt
+//   Authors: niltwill
+//   Version: 1.1
+//   Purpose: stage scene package, entries 985 + 9*map ... 992 + 9*map (8 packages per map):
+//            u32 n (9), u32 sizes[n], sections from align16(4 + 4n); each section is an MDLK list
+//  Category: File Format
+//   History: 1.0 12/04/26 created from StageScene_LoadMapPackages 0x710059DC50 / StageScene_LoadSection
+//            1.1 12/04/26 same parser as MDLK.bt (packages are what the tools call .kldm)
+//------------------------------------------------
+// The 10th section of a stage (section 9) is the .river file, loaded separately (993 + 9*map).
+// Each section is padded to 16 bytes (1231: MDLK of 0x58D4 bytes, section size 0x58E0).
+// Monastery packages (1318-1376) sit in an entry block and nest one package inside another;
+// MDLK.bt handles that layout too.
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+
+if (IsPackageAt(0, 1)) OuterPackage package(0) <open=true>;
+else Printf("Not a stage package; try MDLK.bt (monastery layout) or EntryBlock.bt\n");

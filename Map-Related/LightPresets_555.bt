@@ -1,0 +1,37 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: LightPresets_555.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: entry 555 = light presets: entry block of 3 XL tables (colour, radius, animation)
+//  Category: File Format
+//   History: 1.0 12/04/26 created from LightPresets_Load555 0x71005595D0
+//------------------------------------------------
+// XL table: "XL" 13 00, u16 size, u16 columns, u16 rows, u16 row stride, u16 data offset,
+// one type byte per column (0xFF-terminated), rows at the data offset.
+// T0 = colour RGB (3 floats), T1 = radius / factor / flag, T2 = flicker/animation [?].
+// Row 0 = none; ActorLight_SpawnFromPresets 0x7100559C70 uses row index + 1.
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+local int i, r;
+
+typedef struct (uint32 base) {
+    char magic[2] <comment="XL">;
+    ubyte ver[2] <comment="13 00">;
+    uint16 size;
+    uint16 columns;
+    uint16 rows;
+    uint16 rowStride <format=hex>;
+    uint16 dataOffset <format=hex>;
+    ubyte columnTypes[columns];
+    FSeek(base + dataOffset);
+    for (r = 0; r < rows; r++)
+        struct { ubyte data[rowStride]; } row;
+} XLTable;
+
+EntryBlockHeader block <bgcolor=cLtGreen>;
+for (i = 0; i < block.count; i++) {
+    FSeek(block.entries[i].offset);
+    XLTable table(block.entries[i].offset);
+}

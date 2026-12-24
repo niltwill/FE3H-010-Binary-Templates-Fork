@@ -489,7 +489,7 @@ enum<ubyte> TerrainTile {
     Fence,
     Stairs,
     Rampart,
-    Door,
+    Door,            // [RE] 0x11: door/gate terrain skipped by gimmick rects (flag bit2)
     Heal_Tile,
     Rubble,
     Wall_20,
@@ -523,7 +523,7 @@ enum<ubyte> TerrainTile {
     Deck_48,
     Ship_49,
     Floor_Trap_50,
-    Lever_51,
+    Lever_51,        // [RE] 0x33: CS magic barrier tile (opened from an adjacent tile, action 0x15, gimmick type 0x0F)
     Fiery_Floor_52,
     Healstone_53,
     Crater_54,
@@ -544,11 +544,11 @@ enum<ubyte> TerrainTile {
     Warp_Floor_69,
     Shoal_70,
     Lake_71,
-    Bridge_72,
+    Bridge_72,       // [RE] 0x48 'H': skipped by gimmick rects; picks the gate variant of gimmick type 0x0C
     Beach_73,
     Ruin_74,
     Statue_75,
-    Flame_76,
+    Flame_76,        // [RE] row 76's heal value is used for burning tiles (cell +0x24 bits1-4)
     Trench_77,
     Crest_Stone_78,
     Floor_79,
@@ -579,8 +579,8 @@ enum<ubyte> TerrainTile {
     Unknown_104,
     Unknown_105,
     Wasteland_106 = 106,
-    Abyss_Gate_107,
-    Magic_Seal_108,
+    Abyss_Gate_107,  // [RE] 0x6B: skipped by gimmick rects
+    Magic_Seal_108,  // [RE] 0x6C: sealed barrier, needs a Spellbreak Key (item 0x488)
     Statue_109,
     Statue_110,
     Statue_111,

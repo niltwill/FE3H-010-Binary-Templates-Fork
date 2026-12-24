@@ -12,14 +12,37 @@ In general it was refactored to improve file parsing speed, used clones of enums
 
 Here is the list of the new/updated files:
 
+* Archive-Related/INFO1.bt
+* Audio-Related/KTSR.bt
+* Container-Related/EntryBlock.bt
+* Container-Related/FE3H_Containers.bt
+* Container-Related/KTSlotContainer.bt
+* Effect-Related/EffectSlots_5914.bt
+* Effect-Related/EffectTable.bt
+* Effect-Related/MapGimmickShot_5893.bt
+* Effect-Related/UnitHighlight_5908.bt
+* Effect-Related/VfxArchive.bt
 * Enum/MonasteryNameID_enum.bt
+* Enum/Misc.bt
+* Map-Related/DCL0.bt
 * Map-Related/G1SharedStructures.bt
+* Map-Related/LightPresets_555.bt
+* Map-Related/MDLK.bt
+* Map-Related/MonasteryAreaMap.bt
 * Map-Related/OBJD.bt
+* Map-Related/Ramp_554.bt
+* Map-Related/River.bt
+* Map-Related/Scen.bt
+* Map-Related/SLO.bt
+* Map-Related/StageInfo.bt
+* Map-Related/StagePackage.bt
 * Model-Related/G2S.bt
+* Model-Related/KPS3.bt
 * Scripts/SaveEntry_UpdateChecksum-RunTemplate.1sc
 * Scripts/SaveSystem_UpdateChecksum-RunTemplate.1sc
 * Scripts/save_updatechecksum.py
 * 37.bt
+* BinGz.bt
 * fixed_areadata.bt
 * fixed_castle_regon_data.bt
 * fixed_cut_in.bt
@@ -30,11 +53,14 @@ Here is the list of the new/updated files:
 * fixed_StageEnvInfo.bt
 * fixed_tutorial.bt
 * fixed_warpdata.bt
+* ktgz.bt
+* MapSpawnData_bai.bt
 * MonasterySpawnData_bai.bt
 * MonasteryTextData.bt
 * person_monitor.bt
 * saveSystem.bt
+* Tile.bt
 
-The most important addition (and what I was missing the most) would be the **MonasterySpawnData_bai.bt** - so now you can change the entities' (character) parameters during the monastery explorations. For example, to hide someone, set the "unavailable_flag" to 1. *Important:* you must re-enter the monastery exploration phase from the calendar (use an earlier save at the calendar), because using an existing save file during the exploration phase (of the chapter you're in) will not apply your changes (because it's already stored/cached in the save data - where exactly and how to nullify it is unknown for now).
+The most important addition (and what I was missing the most) would be the **MonasterySpawnData_bai.bt** - so now you can change the entities' (character) parameters during the monastery explorations. For example, to hide someone (e.g. NPCs that clash with each other on their routes), set the "unavailable_flag" to 1. *Important:* you must re-enter the monastery exploration phase from the calendar (use an earlier save at the calendar), because using an existing save file during the exploration phase (of the chapter you're in) will not apply your changes (because it's already stored/cached in the save data - where exactly and how to nullify it is unknown for now).
 
 **To be done:** update the event files on the basis of RE (or better yet, just use my GUI event editor). Eventually, do more RE and analysis of the model stuff too, besides G2S - that's quite hard though.

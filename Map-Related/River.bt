@@ -1,0 +1,89 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: River.bt
+//   Authors: niltwill
+//   Version: 1.0
+//   Purpose: .river = river/water surfaces of a stage (entry 993 + 9*map; monastery: section 6 of 0x526)
+//  Category: File Format
+// File Mask: *.river
+//  ID Bytes: 52 49 56 45 52
+//   History: 1.0 12/04/26 created from RiverSet_LoadFromFile 0x71004E2390
+//------------------------------------------------
+// Slot 0: river records. Slot 1: G1T texture set shared by all rivers.
+// Drawn by SceneRender_RefractionRiverPass 0x71004BB7B0; only drawn while the
+// stage scene's +0x272 flag is set (battle gimmick type 0x2B can clear it).
+// Field names marked [?] are not confirmed; "obj +X" = the RiverMesh field it is copied to.
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+
+local int i, j;
+
+typedef struct {
+    float x, y, z;
+    float w <comment="River width at this point">;
+} RiverPoint <read=ReadRiverPoint>;
+string ReadRiverPoint(RiverPoint &p) { return Str("(%.0f, %.0f, %.0f) w=%.0f", p.x, p.y, p.z, p.w); }
+
+typedef struct {
+    float firstPoint[4] <comment="+0x00 first point (x,y,z,1) -> list entry +0x30">;
+    float unk10[4];
+    float colours[8] <comment="+0x20 -> obj +0xB0 (colour/absorption [?])">;
+    float f40 <comment="+0x40 -> obj +0xD0">;
+    float refraction <comment="+0x44 -> obj +0x90 (min 1e-6); 1.333 = water refraction index">;
+    float f48 <comment="+0x48 (x) -> FUN_71009F77E0">;
+    float f4C <comment="+0x4C (z) -> FUN_71009F77E0">;
+    float f50[4] <comment="+0x50 -> FUN_71009F77E0">;
+    float f60 <comment="+0x60 -> FUN_71009F7BD0 (min 1e-6)">;
+    float meshRange <comment="+0x64 mesh range passed to RiverMesh_Create">;
+    float f68 <comment="+0x68 -> obj +0x1E0">;
+    float f6C <comment="+0x6C -> obj +0x1E8">;
+    float flowSpeed <comment="+0x70 flow speed (x4 in battle camera modes 0/5)">;
+    float f74 <comment="+0x74 -> obj +0x80">;
+    float flowScaleU <comment="+0x78 multiplier for U (0 = 1)">;
+    float flowScaleV <comment="+0x7C multiplier for V (0 = 1)">;
+    uint32 pointCount <comment="+0x80 number of points; 0 = river skipped">;
+    uint32 unk84[3];
+    float f90[16] <comment="+0x90..+0xCF -> obj +0x30">;
+    float fD0[4] <comment="+0xD0 -> obj +0x2B0">;
+    float fE0 <comment="+0xE0 -> obj +0x28">;
+    float fE4 <comment="+0xE4 -> obj +0x88 (>= 0)">;
+    float fE8 <comment="+0xE8 -> obj +0x94 (min 1e-6)">;
+    float fEC <comment="+0xEC -> obj +0x8C (min 1e-6)">;
+    float fF0 <comment="+0xF0 -> obj +0x98">;
+    float fF4 <comment="+0xF4 -> obj +0x1D0">;
+    float fF8 <comment="+0xF8 -> obj +0x1D8">;
+    uint32 unkFC;
+    if (pointCount > 0)
+        RiverPoint points[pointCount];
+} RiverRecord <read=ReadRiver>;
+string ReadRiver(RiverRecord &r) { return Str("%d points", r.pointCount); }
+
+struct RiverFile {
+    KTSlotHeader header <bgcolor=cLtGreen>;
+    FSeek(header.offsetsPtr);
+    uint32 slotOffsets[header.slotCount] <format=hex>;
+    FSeek(header.sizesPtr);
+    uint32 slotSizes[header.slotCount] <format=hex>;
+
+    // Slot 0: rivers
+    FSeek(slotOffsets[0]);
+    struct RiverSlot {
+        uint32 one <comment="1">;
+        uint32 zero;
+        uint32 riverCount;
+        uint32 pad;
+        for (i = 0; i < riverCount; i++)
+            RiverRecord river;
+    } rivers <open=true>;
+
+    // Slot 1: G1T (open it with G1T.bt to view)
+    if (header.slotCount > 1) {
+        FSeek(slotOffsets[1]);
+        struct {
+            KTG1ChunkHeader g1tHeader;
+            FSeek(slotOffsets[1]);
+            ubyte data[slotSizes[1]];
+        } textures;
+    }
+} file <open=true>;

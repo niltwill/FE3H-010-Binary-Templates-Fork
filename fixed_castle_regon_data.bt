@@ -3,49 +3,38 @@
 //
 //      File: fixed_castle_regon_data.bt
 //   Authors: niltwill
-//   Version: 1.0
-//   Purpose: FE3H fixed_castle_regon_data.bin - online region matrix
+//   Version: 1.1
+//   Purpose: FE3H fixed_castle_regon_data.bin (DATA id 20 / fixed entry 0x14)
 //  Category: Game Data
 // File Mask: fixed_castle_regon_data.bin
 //   History:
 //     1.0 - Initial RE from binary + Ghidra analysis
+//     1.1 - Purpose and bit order corrected from the code (2026-12-01):
+//           not online data; monastery visibility groups + river flags
 //
 //------------------------------------------------
 
-// Garreg Mach Monastery region data for the online visit feature - the online liaison feature where other players' characters
-// appear as wandering ghosts in specific spots around Garreg Mach during free days.
-// Up to a handful of ghosts spawn at fixed position slots throughout the monastery, and you can examine them for items/renown.
-// This file defines which 80 region configurations are valid for this feature and their compatibility matrix.
-// The spatial tile coordinates live in fixed_areadata.bin sec3 instead.
-
-// 1. Sections 0 & 2
-// Each entry is an 80-bit little-endian bitmask: byte 0 = bits 0-7 ... byte 9 = bits 72-79
-// The 80-bit field encodes which of the 80 region slots are related to this
-// slot (adjacency / containment / compatibility). Many entries are unit bit
-// vectors (only one bit set) - the region is primitive and its single bit
-// identifies it. Complex entries (many bits set) represent aggregated or
-// derived regions (e.g. "all regions accessible from this one").
-// Unit-bit entries in Section 0: 0,2,8,14,22,39-43,46,71-78
-// Unit-bit entries in Section 2: 11,22-23,32-33,41-79
-// Entries identical in both sections (unit vectors): 22,41-43,46,71-78
-
-// 2. Sections 1 & 3
-// One byte per region slot: 0 = inactive/default, 1 = active/flagged.
-// Sections 1 and 3 are not identical, they track different state flags.
-// Sec1 non-zero indices: 2,17,18,19,20,21,31,43,58,66,68,69,70
-// Sec3 non-zero indices: 2,9,18,19,20,21,28,29
-
-// Chapter ranges:
-// type 0: chapters 0-9 (White Clouds, early)
-// type 1: chapters 10-16 (White Clouds, late)
-// type 2: chapters 17-23 (post-timeskip phase 1)
-// type 3: chapters 24-30
-// type 4: chapters 31-40
-// type 5: chapters 41-47
-// type 6: chapters 83-89 (Cindered Shadows)
-// type 7: chapters 48-60
-// type 8: chapters 61-86 (largest range - late-game)
-// types 9-30: subsequent groups of ~7 chapters each
+// What the game does with it (FE3H v1.2.0):
+// Loaded by GameData_LoadAll into 4 tables:
+//   sec0 g_CastleRegion_VisGroupTable        0x7101B38778
+//   sec1 g_CastleRegion_RiverTable           0x7101B38780
+//   sec2 g_CastleRegion_VisGroupTable_Abyss  0x7101B38788
+//   sec3 g_CastleRegion_RiverTable_Abyss     0x7101B38790
+// Sections 2/3 replace 0/1 in the Abyss walk phase (map 55 = 0x37).
+//
+// Sec0/sec2: one row per env (lighting area) id = stage-info cell +0x16/+0x17.
+//   80-bit mask of extra object visibility groups drawn while the camera is in
+//   that area (a potentially-visible-set table). EnvView_GetVisibleGroupMask
+//   0x710058B690 ORs it with the stage-info header masks; row 0x4F is used
+//   instead in a special case (SceneCtx+0x28024 bit3 and zone terrain byte5 == 1).
+//   StageScene_RebuildVisibleList 0x710059ACB0 draws object buckets whose bit is set.
+//   BIT ORDER (CastleRegion_TestVisGroupBit 0x7100403900): bit N is in byte
+//   (N/8 + 1) % 10 -> bytes 1..9 = bits 0..71, byte 0 = bits 72..79.
+//
+// Sec1/sec3: one byte per monastery zone (MonasteryArea_GetZoneIDForSlot(0)).
+//   Non-zero = the monastery river set is drawn in this zone
+//   (StageScene_SubmitRiverSet 0x710059D2E0).
+//   Sec1 non-zero: 2,17-21,31,43,58,66,68-70. Sec3: 2,9,18-21,28,29.
 
 LittleEndian();
 
@@ -53,7 +42,7 @@ typedef struct {
     uint32 section_count <name="Section Count", comment="Always 4">;
     uint32 header_size <name="Header Size", comment="Always 0x24 (36 bytes)">;
     uint32 sec0_data_size <name="Sec0 Data Size", comment="0x360 = 64-byte sub-hdr + 80*10-byte entries">;
-    uint32 sec1_abs_start <name="Sec1 Abs Offset", comment="Absolute file offset of sec1 (no alignment gap in this file)">;
+    uint32 sec1_abs_start <name="Sec1 Abs Offset">;
     uint32 sec1_data_size <name="Sec1 Data Size", comment="0x090 = 64-byte sub-hdr + 80*1-byte entries">;
     uint32 sec2_abs_start <name="Sec2 Abs Offset">;
     uint32 sec2_data_size <name="Sec2 Data Size", comment="0x360 = same as sec0">;
@@ -68,34 +57,46 @@ typedef struct {
     byte padding[52] <name="Padding", hidden=true, comment="Always zero">;
 } SubHdr <name="Sub-Header", bgcolor=cLtYellow>;
 
+// Visibility group mask. Byte 0 holds groups 72-79, bytes 1-9 hold groups 0-71.
 typedef struct {
-    ubyte bits[10] <name="80-bit Bitmask", comment="LE 80-bit region relationship bitmask. bit N = region slot N is related. Unit vectors (1 bit set) = primitive region. Multi-bit = aggregate region.">;
-} BitMask80 <name="Region Bitmask", size=10, bgcolor=cLtBlue>;
+    ubyte groups_72_79 <name="Groups 72-79", format=binary, comment="bit k = group 72+k">;
+    ubyte groups_0_71[9] <name="Groups 0-71", format=binary, comment="byte i, bit k = group 8*i + k">;
+} VisGroupMask <name="Visible Group Mask", size=10, bgcolor=cLtBlue, read=VisGroupMaskRead>;
+
+string VisGroupMaskRead(VisGroupMask &m) {
+    local int n = 0, i, k;
+    for (i = 0; i < 9; i++)
+        for (k = 0; k < 8; k++)
+            if (m.groups_0_71[i] & (1 << k)) n++;
+    for (k = 0; k < 8; k++)
+        if (m.groups_72_79 & (1 << k)) n++;
+    return Str("%d group(s)", n);
+}
 
 typedef struct {
-    ubyte flag <name="Region Flag", comment="0=inactive/default, 1=active/flagged. Sec1 flags entries {2,17-21,31,43,58,66,68-70}; sec3 flags {2,9,18-21,28,29}.">;
-} RegionFlag <name="Region Flag", size=1, bgcolor=cLtGreen>;
+    ubyte river_drawn <name="River Drawn", comment="0 = no river in this zone, non-zero = monastery river set is drawn">;
+} ZoneRiverFlag <name="Zone River Flag", size=1, bgcolor=cLtGreen>;
 
 typedef struct {
     SubHdr sub_hdr;
-    BitMask80 entries[sub_hdr.entry_count] <name="Region Bitmasks", optimize=false>;
-} Sec_Bitmask <name="Bitmask Section">;
+    VisGroupMask entries[sub_hdr.entry_count] <name="Rows (by env / lighting area id)", optimize=false>;
+} Sec_VisGroups <name="Visibility Group Section">;
 
 typedef struct {
     SubHdr sub_hdr;
-    RegionFlag entries[sub_hdr.entry_count] <name="Region Flags", optimize=true>;
-} Sec_Flags <name="Flag Section">;
+    ZoneRiverFlag entries[sub_hdr.entry_count] <name="Rows (by monastery zone id)", optimize=true>;
+} Sec_River <name="River Flag Section">;
 
 GlobalHeader hdr;
 
 FSeek(hdr.header_size);
-Sec_Bitmask sec0 <name="Section 0 - Region Relationship Matrix A">;
+Sec_VisGroups sec0 <name="Section 0 - Visible groups per env id (monastery)">;
 
 FSeek(hdr.sec1_abs_start);
-Sec_Flags sec1 <name="Section 1 - Region Active Flags A">;
+Sec_River sec1 <name="Section 1 - River drawn per zone (monastery)">;
 
 FSeek(hdr.sec2_abs_start);
-Sec_Bitmask sec2 <name="Section 2 - Region Relationship Matrix B">;
+Sec_VisGroups sec2 <name="Section 2 - Visible groups per env id (Abyss walk phase)">;
 
 FSeek(hdr.sec3_abs_start);
-Sec_Flags sec3 <name="Section 3 - Region Active Flags B">;
+Sec_River sec3 <name="Section 3 - River drawn per zone (Abyss walk phase)">;

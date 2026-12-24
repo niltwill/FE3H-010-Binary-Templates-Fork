@@ -1,0 +1,38 @@
+//------------------------------------------------
+//--- 010 Editor v15 Binary Template
+//
+//      File: MDLK.bt
+//   Authors: niltwill
+//   Version: 1.1
+//   Purpose: .kldm files: MDLK0001 model/collision lists (G1M models, G1CO collision), the
+//            stage packages that hold them, and the monastery's nested packages
+//  Category: File Format
+// File Mask: *.kldm
+//   History: 1.0 12/04/26 created
+//            1.1 12/04/26 handles all three .kldm layouts (tested on 1231 and 1324)
+//------------------------------------------------
+// Layouts:
+//   bare list      "MDLK0001", u32 count, "PADD", G1 files back to back (size at each +8)
+//   stage package  u32 9, u32 sizes[9], 9 MDLK sections from 0x30 (battle maps, e.g. 1231)
+//   monastery      entry block, 1 slot -> package of 1 section -> package of 9 MDLK sections (1324)
+// Each entry is a whole KT G1 file; open it with G1M.bt after extracting
+// (tools/fe3h_containers.py extract -r).
+//------------------------------------------------
+#include "../Container-Related/FE3H_Containers.bt"
+
+local int i;
+
+if (IsMdlkAt(0)) {
+    MDLKList mdlk(FileSize()) <open=true>;
+} else if (IsPackageAt(0, 1)) {
+    OuterPackage package(0) <open=true>;
+} else {
+    // entry block whose slots are packages
+    EntryBlockHeader block <bgcolor=cLtGreen>;
+    for (i = 0; i < block.count; i++) {
+        FSeek(block.entries[i].offset);
+        if (IsPackageAt(block.entries[i].offset, 1)) OuterPackage package(block.entries[i].offset);
+        else if (IsMdlkAt(block.entries[i].offset)) MDLKList mdlk(block.entries[i].offset + block.entries[i].size);
+        else if (block.entries[i].size > 0) ubyte rawSlot[block.entries[i].size];
+    }
+}

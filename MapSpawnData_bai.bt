@@ -85,7 +85,9 @@ struct File{
 					SpellIDBai Spell<name="Extra Spell 2", bgcolor=cLtBlue>;
 					ArtID CombatArt<name="Combat Arts", fgcolor=cBlack>;
 					Gender UnitGender<name="Unit Gender", fgcolor=cBlack>;
-					uint32 Padding<name="Padding", bgcolor=cLtGreen>;
+					ubyte unk28<name="Unknown +0x28", bgcolor=cLtGreen>;
+					Team displayFaction<name="Display faction", comment="[RE v1.2.0] +0x29: faction shown in the UI (can differ from the real allegiance at +0x1D)", bgcolor=cLtYellow>;
+					uint16 Padding<name="Padding", bgcolor=cLtGreen>;
 				}characterblocks<name="Unit Block",read=GetName>;
 			}
         }routeBlock;

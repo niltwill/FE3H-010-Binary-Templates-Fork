@@ -6,13 +6,14 @@
 //   Version: 1.1
 //   Purpose: Per-scenario stage environment configuration.
 //            Table 0: fog/atmosphere parameters + boolean flags per map.
-//            Table 1: lighting color palette (ambient + 6 directional lights).
-//            Table 2: per-tile environment effect overlay list.
-//            Table 3: scenario grouping triples (cross-references).
+//            Table 1: battle map overlay colours (grid, range highlights, Danger Area edge).
+//            Table 2: per-tile overlay height overrides (grid/range quads).
+//            Table 3: tiles where combat close-ups may not be staged.
 //  Category: Reichard
 // File Mask: *fixed_stageenvinfo.bin
 //  ID Bytes: 
 //   History: 
+//   1.2    12/04/26 Table 0 fields checked
 //   1.1    RE work: decoded all 4 tables; fog params; lighting RGB groups;
 //          tile overlay structure; renamed all fields.
 //   1.0    3/31/25 ReichardTheThird: Created; Constance sun/shade identified.
@@ -43,6 +44,12 @@ struct StageEnvInfo {
     FileSections Sections;
     
     // TABLE 0 - Per-scenario atmosphere parameters
+    // [RE v1.2.0] Loaded into g_StageEnvInfoTable (0x7101B389F8, 103 rows x 0x3C).
+    // Row index = current STAGE (map) id = Stage+0xC, the id Stage_Load gets (stage info 558 + id,
+    // .scen 661 + id); < 0x67. It is the MapList numbering extended past 41 (55 = Abyss walk phase,
+    // 60-66 = monastery variants), NOT ScenarioName: e.g. row 37 (DMapOfFodlan) and 55 have no overlay
+    // colours in Table 1, while scenarios 37 and 55 are battles.
+    // Getters StageEnv_GetXXX (0x71005B1D90-0x71005B2780) return the default in () when no stage is loaded.
     // One entry per battle map/scenario (indexed by MapList enum).
     FSeekNextSection(Sections);
     struct Table0 {
@@ -53,160 +60,126 @@ struct StageEnvInfo {
 
                 // Fog / atmosphere rendering distances (world units)
                 // The battle map tile size is 1000 world units per tile
-                float fogNear <name="Fog Near Distance", comment="World distance (units) where fog begins. Typical: 1000-1300.">;
-                float fogMid <name="Fog Mid Distance", comment="Fog density reference point. Typical: 2000 (constant).">;
+                float fogNear <name="Fog Near Distance", comment="[RE] +0x00, StageEnv_GetF00 (default 1000). World distance (units) where fog begins. Typical: 1000-1300.">;
+                float fogMid <name="Fog Mid Distance", comment="[RE] +0x04, StageEnv_GetF04 (default 2000). Fog density reference point. Typical: 2000 (constant).">;
                 float fogFar <name="Fog Far Distance", comment="World distance where fog reaches full density. Typical: 4000.">;
-                float fogHeight <name="Fog Height Reference", comment="Height-based fog reference plane. Typical: 1200.">;
-                float fogScaleA <name="Fog Density Scale A", comment="Fog density multiplier (primary). Almost always 1.0.">;
-                float fogScaleB <name="Fog Density Scale B", comment="Fog density multiplier (secondary). Almost always 1.0.">;
-                float viewRange <name="View/Render Range", comment="Maximum render/view distance. Typical: 6000.">;
+                float fogHeight <name="Fog Height Reference", comment="[RE] +0x0C, StageEnv_GetF0C (default 1200). Height-based fog reference plane. Typical: 1200.">;
+                float fogScaleA <name="Fog Density Scale A", comment="[RE] +0x10, StageEnv_GetF10orF14(0) (default 1.0). Fog density multiplier (primary). Almost always 1.0.">;
+                float fogScaleB <name="Fog Density Scale B", comment="[RE] +0x14, StageEnv_GetF10orF14(1). Fog density multiplier (secondary). Almost always 1.0.">;
+                float viewRange <name="View/Render Range", comment="[RE] +0x18, StageEnv_GetF18 (default 6000). Maximum render/view distance. Typical: 6000.">;
 
                 ubyte reserved0 <hidden=true, bgcolor=cBlack, comment="Always 0. Reserved/padding.">;
                 uint nullRef0 <name="Null Reference A (u32=-1)", bgcolor=cBlack, comment="Always 0xFFFFFFFF. Null sentinel for an optional data reference.">;
                 ubyte nullRef1 <name="Null Reference B (u8=0xFF)", bgcolor=cBlack, comment="Always 0xFF. Part of null sentinel block.">;
                 ubyte reserved1 <hidden=true, bgcolor=cBlack, comment="Always 0. Reserved/padding.">;
                 ushort nullRef2 <name="Null Reference C (u16=-1)", bgcolor=cBlack, comment="Always 0xFFFF. Null sentinel for an optional u16 reference.">;
-                ubyte reserved2 <hidden=true, bgcolor=cBlack, comment="Always 0. Reserved/padding.">;
+                ubyte byte_0x25 <comment="[RE] +0x25, read by StageEnv_GetB25 (default 1). Always 0 in the file.">;
                 
                 // Boolean environment flags
                 // All observed values are 0 or 1 (boolean).
                 // Many flags are nearly always 1 (global feature enables). Rarer flags mark specific optional stage effects.
                 ubyte flag_0x26 <name="Flag 0x26", comment="Optional stage feature flag. Set in ~36% of scenarios.">;
-                ubyte flag_0x27 <name="Flag 0x27", comment="Rare flag. Set in only 1 scenario.">;
-                ubyte flag_0x28 <name="Flag 0x28", comment="Nearly universal flag. Set in 102/103 scenarios (1 exception).">;
-                ubyte flag_0x29 <name="Flag 0x29", comment="Universal flag. Set in all 103 scenarios.">;
-                ubyte flag_0x2a <name="Flag 0x2a", comment="Universal flag. Set in all 103 scenarios.">;
-                ubyte flag_0x2b <name="Flag 0x2b", comment="Optional flag. Set in ~15% of scenarios.">;
-                ubyte flag_0x2c <name="Flag 0x2c", comment="Always 0.">;
-                ubyte flag_0x2d <name="Flag 0x2d", comment="Optional flag. Set in ~28% of scenarios.">;
-                ubyte flag_0x2e <name="Flag 0x2e", comment="Nearly universal flag. Set in 98/103 scenarios.">;
-                ubyte flag_0x2f <name="Flag 0x2f", comment="Nearly universal flag. Set in 100/103 scenarios.">;
-                ubyte flag_0x30 <name="Flag 0x30", comment="Optional flag. Set in ~39% of scenarios.">;
+                ubyte flag_0x27 <name="Flag 0x27", comment="[RE] StageEnv_GetB27. Rare flag. Set in only 1 scenario.">;
+                ubyte flag_0x28 <name="Flag 0x28", comment="[RE] StageEnv_GetB28. Nearly universal flag. Set in 102/103 scenarios (1 exception).">;
+                ubyte flag_0x29 <name="Flag 0x29", comment="[RE] SceneEnv_ReadMapFlags 0x710058C320: sets scene-env flag 0x10 (+0xA1B4). Universal flag. Set in all 103 scenarios.">;
+                ubyte flag_0x2a <name="Flag 0x2a", comment="[RE] StageEnv_GetB2A. Universal flag. Set in all 103 scenarios.">;
+                ubyte flag_0x2b <name="Flag 0x2b", comment="[RE] StageEnv_GetB2B. Optional flag. Set in ~15% of scenarios.">;
+                ubyte rainEnabled_0x2c <name="Rain Cycle Enabled", comment="[RE] SceneEnv_UpdateWeather 0x710058D180: when set, rolls 30% every 180 s for rain lasting 600 s (weather blender). Always 0 in the file, so no map rains.">;
+                ubyte flag_0x2d <name="Flag 0x2d", comment="[RE] StageEnv_GetB2D. Optional flag. Set in ~28% of scenarios.">;
+                ubyte flag_0x2e <name="Flag 0x2e", comment="[RE] StageEnv_GetB2E. Nearly universal flag. Set in 98/103 scenarios.">;
+                ubyte flag_0x2f <name="Flag 0x2f", comment="[RE] StageEnv_GetB2F. Nearly universal flag. Set in 100/103 scenarios.">;
+                ubyte flag_0x30 <name="Flag 0x30", comment="[RE] SceneEnv_ReadMapFlags: scene-env flag 0x40. Optional flag. Set in ~39% of scenarios.">;
 
-                ConstanceCircadianState Constance_SunOrShade <name="Constance Circadian Beat: Sun or Shade", comment="0=Shade (Def/Res bonus), 1=Sun (Atk/Spd bonus). Set to Sun in 25/103 scenarios (mostly outdoor/daytime maps).">;
+                ConstanceCircadianState Constance_SunOrShade <name="Constance Circadian Beat: Sun or Shade", comment="[RE] +0x31, StageEnv_IsSunMap_B31(stage) 0x71005B2250. 0=Shade (Def/Res bonus), 1=Sun (Atk/Spd bonus). Set to Sun in 25/103 scenarios (mostly outdoor/daytime maps).">;
 
                 ubyte flag_0x32 <name="Flag 0x32", comment="Common flag. Set in 95/103 scenarios.">;
-                ubyte flag_0x33 <name="Flag 0x33", comment="Rare flag. Set in only 1 scenario.">;
-                ubyte flag_0x34 <name="Flag 0x34", comment="Always 0.">;
-                ubyte flag_0x35 <name="Flag 0x35", comment="Rare flag. Set in only 1 scenario.">;
-                ubyte flag_0x36 <name="Flag 0x36", comment="Optional flag. Set in ~23% of scenarios.">;
-                ubyte flag_0x37 <name="Flag 0x37", comment="Always 0.">;
-                ubyte flag_0x38 <name="Flag 0x38", comment="Rare flag. Set in only 1 scenario.">;
+                ubyte flag_0x33 <name="Flag 0x33", comment="[RE] StageEnv_GetB33. Rare flag. Set in only 1 scenario.">;
+                ubyte flag_0x34 <name="Flag 0x34", comment="[RE] SceneEnv_ReadMapFlags: scene-env flag 0x20. Always 0.">;
+                ubyte flag_0x35 <name="Flag 0x35", comment="[RE] StageEnv_GetB35. Rare flag. Set in only 1 scenario.">;
+                ubyte flag_0x36 <name="Flag 0x36", comment="[RE] StageEnv_GetB36. Optional flag. Set in ~23% of scenarios.">;
+                ubyte timeCycleEnabled_0x37 <name="Time-of-Day Cycle Enabled", comment="[RE] SceneEnv_UpdateCycle 0x710058CEF0: when set, the 4-state cycle blender advances every period. Always 0 in the file.">;
+                ubyte flag_0x38 <name="Flag 0x38", comment="[RE] StageEnv_GetB38. Rare flag. Set in only 1 scenario.">;
                 ubyte flag_0x39 <name="Flag 0x39", comment="Rare flag. Set in only 1 scenario.">;
-                ubyte flag_0x3a <name="Flag 0x3a", comment="Rare flag. Set in 4 scenarios.">;
+                ubyte flag_0x3a <name="Flag 0x3a", comment="[RE] StageEnv_GetB3A. Rare flag. Set in 4 scenarios.">;
 
-                // Lighting preset index
-                // Indexes into Table 1 to select the lighting color configuration for this scenario.
-                // Range: 0-175. 0 = no lighting override (null / default).
-                // Values >102 may reference DLC lighting entries or a separate extended preset table.
-                ubyte lightingPresetIndex <name="Table1 Lighting Preset Index", bgcolor=cYellow, comment="Index into Table 1 lighting palette for this scenario. 0=none, 1-102=base game presets, 103+=DLC/extended.">;
+                ubyte byte_0x3B <name="Byte 0x3B", bgcolor=cYellow, comment="[RE] No reader found. Not a Table 1 index: Table 1 is indexed by the stage id directly. Values 0-175.">;
 
             } eTable0Entry<name="Scenario", read=EnumToString(map)>;
         }
     } eTable0;
 
-    // TABLE 1 - Lighting color palette
-    // One entry per lighting preset. Defines ambient color and 6 colored directional lights (a-f) as RGB triples.
-    //
-    // Note: The primary colors (blue=a, red=b, green=c, yellow=d, cyan=e, red-orange=f)
-    // are developer debug/editor colors that color-code the 6 light sources visually.
-    // The only field that meaningfully varies between active entries is the ambient group (g):
-    // bright gray for outdoor day, near-black for indoor/night.
-    //
-    // Entries 0-36: active lighting configs with full color data.
-    // Entries 37-102: disabled/null entries (all lights off, white ambient).
+    // TABLE 1 - Battle map overlay colours  [RE v1.2.0, corrected 12/04/26]
+    // DAT_7101B38A00, 103 rows x 23 bytes, indexed by the current stage id (like Table 0),
+    // NOT by Table 0's last byte. Colours are RGB bytes; the game packs them as 0xAABBGGRR.
+    // Readers: StageEnv_GetTileColours 0x71005B2970 (count + 5 range colours),
+    //          StageEnv_GetGridColour 0x71005B2800 (g), StageEnv_GetDangerEdgeColour 0x71005B28A0 (f).
+    // The tile colour picked per tile by BattleMap_GetTileOverlayType 0x71000FBE20:
+    //   type 0 = acting unit's tile (d), 1 = other player units not yet moved (e),
+    //   2 = movement range (a, cell +0x26 & 0x41), 3 = attack range (b, & 0x06),
+    //   4 = assist/gambit range (c, & 0x18 or bit5).
+    // Alpha of a-e: 0xFF when DAT_7101AC2D80 == 1, else 0x80 (BattleMap_BuildTileOverlay 0x71000FC150).
+    // Shipped v1.2.0 file: rows 0-36 and 38-45 (battle stages) are filled, passCount 1-4, grid colour
+    // (227,227,227) on bright maps or (25,25,25) on dark ones; every other row (37, 46-102, incl. 55 and
+    // the monastery 60-66) is all zero with grid (255,255,255), i.e. no overlays there.
     FSeekNextSection(Sections);
     struct Table1 {
         DataSection Header;
-        // The 23 bytes per entry are physically stored in a shuffled order
-        // across the light groups. Physical byte layout:
-        // [0]=c0 [1]=f3 [2]=timeVariant [3]=g0 [4]=g1 [5]=g2
-        // [6]=a0 [7]=a1 [8]=a2 [9]=b0 [10]=b1 [11]=b2
-        // [12]=e0 [13]=c1 [14]=c2 [15]=d0 [16]=d1 [17]=d2
-        // [18]=f2 [19]=e1 [20]=e2 [21]=f0 [22]=f1
+        // Physical byte layout:
+        // [0]=c R [1]=f A [2]=passCount [3..5]=g RGB [6..8]=a RGB [9..11]=b RGB
+        // [12]=e R [13..14]=c G,B [15..17]=d RGB [18]=f B [19..20]=e G,B [21..22]=f R,G
         for (i = 0; i < Header.NumEntries; i++) {
             struct Table1Entry {
                 local MapList map = i;
-
-                ubyte c0 <name="Light C: category/reserved", comment="Always 0. Reserved byte for light group C.">;
-                ubyte f3 <name="Light F: strength/alpha", comment="Intensity of light F. 128=50%, 255=full, 0=disabled.">;
-
-                EnvTimeVariant timeVariant <name="Time-of-Day Variant", comment="0=null/disabled, 1-4=daytime environment variants. Controls which atmospheric lighting variant is active.">;
-
-                // Ambient light (g group) - the primary per-entry differentiator.
-                // (227,227,227)=bright outdoor day; (25,25,25)=dark indoor/night; (255,255,255)=null/disabled entry.
-                ubyte g0 <name="Ambient R", bgcolor=cRed>;
-                ubyte g1 <name="Ambient G", bgcolor=cGreen>;
-                ubyte g2 <name="Ambient B", bgcolor=cBlue, comment="Ambient (global) light RGB. The only field that varies meaningfully between active entries: 227=bright day, 25=dark night/indoor, 255=null entry.">;
-
-                // Directional light A (debug color: blue)
-                ubyte a0 <name="Light A: R", bgcolor=cRed>;
-                ubyte a1 <name="Light A: G", bgcolor=cGreen>;
-                ubyte a2 <name="Light A: B", bgcolor=cBlue, comment="Directional light A RGB. Debug-coded blue (0,0,255) in active entries; (0,0,0) in disabled entries.">;
-
-                // Directional light B (debug color: red)
-                ubyte b0 <name="Light B: R", bgcolor=cRed>;
-                ubyte b1 <name="Light B: G", bgcolor=cGreen>;
-                ubyte b2 <name="Light B: B", bgcolor=cBlue, comment="Directional light B RGB. Debug-coded red (255,0,0).">;
-
-                // Directional light E strength (stored before c1/c2 in file)
-                ubyte e0 <name="Light E: R / Strength", comment="Light E first component, also serves as strength byte (128=50%).">;
-
-                // Directional light C (debug color: green, partial - c0 is above)
-                ubyte c1 <name="Light C: G", bgcolor=cGreen>;
-                ubyte c2 <name="Light C: B", bgcolor=cBlue, comment="Directional light C (G,B components). Debug-coded green. c0 (R) is stored at byte[0].">;
-
-                // Directional light D (debug color: yellow)
-                ubyte d0 <name="Light D: R", bgcolor=cRed>;
-                ubyte d1 <name="Light D: G", bgcolor=cGreen>;
-                ubyte d2 <name="Light D: B", bgcolor=cBlue, comment="Directional light D RGB. Debug-coded yellow (255,255,0).">;
-
-                // Light F component 2 (stored before e1/e2 in file)
-                ubyte f2 <name="Light F: B", comment="Light F blue component (typically 25).">;
-
-                // Directional light E (debug color: cyan, remainder)
-                ubyte e1 <name="Light E: G", bgcolor=cGreen>;
-                ubyte e2 <name="Light E: B", bgcolor=cBlue, comment="Directional light E (G,B components). Debug-coded cyan. e0 (R/strength) is stored at byte[12].">;
-
-                // Directional light F (debug color: red-orange, remainder)
-                ubyte f0 <name="Light F: R", bgcolor=cRed>;
-                ubyte f1 <name="Light F: G", bgcolor=cGreen, comment="Directional light F (R,G components). Debug-coded red-orange (255,25). f2 (B) and f3 (strength) are stored at bytes[18] and [1] respectively.">;
-
-            } eTable1Entry<name="Lighting Preset", read=EnumToString(map)>;
+                ubyte c0 <name="Assist range: R">;
+                ubyte f3 <name="Danger Area edge: alpha", comment="128 = 50%">;
+                ubyte passCount <name="Overlay draw passes", comment="[RE] How many times the range overlays are drawn (BattleMap_DrawOverlays 0x71000F9920); the attack/assist layers are capped at 2. Higher = more opaque. 0 = range overlays not drawn.">;
+                ubyte g0 <name="Grid lines: R", bgcolor=cRed>;
+                ubyte g1 <name="Grid lines: G", bgcolor=cGreen>;
+                ubyte g2 <name="Grid lines: B", bgcolor=cBlue, comment="[RE] Colour of the map grid lines (BattleMap_BuildGridLines 0x71000FB9B0), alpha 0xFF.">;
+                ubyte a0 <name="Move range: R", bgcolor=cRed>;
+                ubyte a1 <name="Move range: G", bgcolor=cGreen>;
+                ubyte a2 <name="Move range: B", bgcolor=cBlue, comment="Blue (0,0,255) on most maps">;
+                ubyte b0 <name="Attack range: R", bgcolor=cRed>;
+                ubyte b1 <name="Attack range: G", bgcolor=cGreen>;
+                ubyte b2 <name="Attack range: B", bgcolor=cBlue, comment="Red (255,0,0) on most maps">;
+                ubyte e0 <name="Unmoved player units: R">;
+                ubyte c1 <name="Assist range: G", bgcolor=cGreen>;
+                ubyte c2 <name="Assist range: B", bgcolor=cBlue, comment="Green on most maps; R is byte 0">;
+                ubyte d0 <name="Acting unit tile: R", bgcolor=cRed>;
+                ubyte d1 <name="Acting unit tile: G", bgcolor=cGreen>;
+                ubyte d2 <name="Acting unit tile: B", bgcolor=cBlue, comment="Yellow on most maps">;
+                ubyte f2 <name="Danger Area edge: B">;
+                ubyte e1 <name="Unmoved player units: G", bgcolor=cGreen>;
+                ubyte e2 <name="Unmoved player units: B", bgcolor=cBlue, comment="Cyan on most maps; R is byte 12">;
+                ubyte f0 <name="Danger Area edge: R", bgcolor=cRed>;
+                ubyte f1 <name="Danger Area edge: G", bgcolor=cGreen, comment="[RE] Outline colour of the enemy reach (Danger Area) overlay, BattleMap_UpdateRangeOverlays 0x71000B0EB0; not drawn with camera modes 1/6. Default when no stage: (255,25,25,128).">;
+            } eTable1Entry<name="Stage", read=EnumToString(map)>;
         }
         ubyte padding[3] <hidden=true>;
     } eTable1;
 
-    // TABLE 2 - Per-tile environment effect overlay
-    // A flat list of specific tiles on specific maps that have environment
-    // effects applied (localized fog, audio attenuation zones, special rendering overlays, etc.).
-    // Entries with mapIndex=255 are null/unused slots.
+    // TABLE 2 - Per-tile overlay height overrides  [RE v1.2.0, 12/04/26]
+    // g_StageEnvOverlayHeightTable 0x7101B38A08, 530 rows x 6 bytes. StageEnv_CollectTable2Rows 0x71005B55B0
+    // collects the rows whose byte +2 == current stage id into g_SkillEffectCache+0x379868 (count +0x379860).
+    // BattleMap_GetOverlayHeight 0x71000FB7E0 (used by every grid-line / range-tile / Danger Area quad)
+    // normally returns the stage ground height at the tile; when a collected row matches the tile X/Y,
+    // it returns the row's height instead. Used for bridges, walls, upper floors, decks, where the
+    // ground mesh under the tile is not where units stand.
+    // v1.2.0 file: 500 of 530 rows used, on 19 stages (e.g. 126 rows on stage 15, 66 on 17, 49 on 30).
     FSeekNextSection(Sections);
     struct Table2 {
         DataSection Header;
         for (i = 0; i < Header.NumEntries; i++) {
             struct Table2Entry {
-                // Bit-packed environment effect flags for this tile.
-                // Observed packed values: 0,8,32,48,66,88,96,120,130,141,152,201,208,214,220,232,234,236,242,244,249,251,252,254
-                ubyte effectFlags <name="Environment Effect Flags", comment="Bitmask of environment properties active on this tile.">;
-
-                // Effect type/variant index (0-20).
-                ubyte effectType <name="Effect Type/Variant", comment="Environment effect variant index (0-20). Selects which specific effect configuration to apply.">;
-
-                // Which scenario this tile belongs to.
-                ubyte mapIndex <name="Scenario/Map Index", comment="Table 0 scenario index this tile is in. 255=null entry.">;
-
-                ubyte nullSeparator <hidden=true, bgcolor=cBlack, comment="Always 0xFF. Alignment sentinel / null separator byte.">;
-
-                // Tile coordinates within the 32x32 battle grid (0-based).
-                // Range observed: 0-29 (within the usable 30x30 area of the grid).
-                ubyte tileX <name="Tile X Coordinate", comment="Column (0-29) on the battle map tile grid.">;
-                ubyte tileY <name="Tile Y Coordinate", comment="Row (0-29) on the battle map tile grid.">;
-
+                ushort overlayHeight <name="Overlay height", comment="[RE] World height (Y) used for the overlay on this tile, e.g. 1000, 1500, 2000">;
+                ubyte stageId <name="Stage id", comment="[RE] Matched against the current stage id. 255 = unused row.">;
+                byte altStateFilter <name="Gimmick state filter", comment="[RE] -1 = always; 0 = only while the tile's gimmick alt state (cell +0x24 bit0) is off; 1 = only while it is on">;
+                ubyte tileX <name="Tile X">;
+                ubyte tileY <name="Tile Y">;
                 local string readStr;
-                if (mapIndex != 255) {
-                    local MapList map = (MapList)mapIndex;
-                    readStr = EnumToString(map);
+                if (stageId != 255) {
+                    local MapList map = (MapList)stageId;
+                    SPrintf(readStr, "%s (%d,%d) h=%d", EnumToString(map), tileX, tileY, overlayHeight);
                 } else {
                     readStr = "null";
                 }
@@ -214,23 +187,30 @@ struct StageEnvInfo {
         }
     } eTable2;
 
-    // TABLE 3 - Scenario environment grouping triples
-    // Each entry references three scenario/environment indices as a group.
-    // Only entries 0-39 contain real data; entries 40-99 are null (first byte = 0xFF).
-    // Likely groups scenarios that share environment configuration across route variants or phase transitions.
+    // TABLE 3 - Tiles where a combat scene may not be staged  [RE v1.2.0, 12/04/26]
+    // g_StageEnvCombatBlockTable 0x7101B38A10, 100 rows x 3 bytes. StageEnv_CollectCombatBlockedTiles
+    // 0x71005B5670 collects the rows whose byte 0 == current stage id into the combat scene context
+    // (0x7101ABFD90 +0xBF0, count +0xBE8) via CombatScene_ResetBlockedTiles 0x71000E9830 (battle start
+    // and gambit close-ups). CombatScene_CanStageAtPositions 0x71000E05E0 then refuses to play the
+    // combat close-up at the fighters' own map positions when either fighter's snap tile
+    // (cell +0x29/+0x2A) is in this list; CombatScene_ChooseStagePositions 0x71000DEF40 then looks for
+    // other positions (CombatScene_FindAltStagePositions 0x71000DF1F0).
+    // Same check also rejects tiles whose terrain has flag +0x0B bit 4 (fixed_stagedata) or move cost 0xFF.
+    // v1.2.0 file: 40 rows, stages 7 (12 tiles), 21 (1), 24 (23), 29 (3), 33 (1); unused rows FF 00 00.
     FSeekNextSection(Sections);
     struct Table3 {
         DataSection Header;
         for (i = 0; i < Header.NumEntries; i++) {
             struct Table3Entry {
-                // Three scenario/environment indices forming a logical group.
-                // Values range 7-33 (entries 0-39) or {0xFF,0,0} for null.
-                // 0xFF in idxA = null entry.
-                ubyte idxA <name="Group Index A", comment="First scenario/env index of the group. 0xFF=null entry.">;
-                ubyte idxB <name="Group Index B", comment="Second scenario/env index of the group.">;
-                ubyte idxC <name="Group Index C", comment="Third scenario/env index of the group.">;
-            } eTable3Entry<>;
+                ubyte stageId <name="Stage id", comment="[RE] Matched against the current stage id. 0xFF = unused row.">;
+                ubyte tileX <name="Tile X">;
+                ubyte tileY <name="Tile Y">;
+                local string readStr = "null";
+                if (stageId != 255) {
+                    local MapList map3 = (MapList)stageId;
+                    SPrintf(readStr, "%s (%d,%d)", EnumToString(map3), tileX, tileY);
+                }
+            } eTable3Entry<read=readStr>;
         }
     } eTable3;
-
 } File<open=true>;
