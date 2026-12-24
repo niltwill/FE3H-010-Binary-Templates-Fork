@@ -41,6 +41,8 @@ Here is the list of the new/updated files:
 * Scripts/SaveEntry_UpdateChecksum-RunTemplate.1sc
 * Scripts/SaveSystem_UpdateChecksum-RunTemplate.1sc
 * Scripts/save_updatechecksum.py
+* tools/fe3h_containers.py
+* tools/kt_gz.py
 * 37.bt
 * BinGz.bt
 * fixed_areadata.bt
