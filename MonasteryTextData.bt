@@ -55,6 +55,132 @@ typedef enum <short> {
     Vmes_Expression_Unset = -1
 } enumVmesPortraitExpr;
 
+// The number in the comment is the animation number of the event scripts
+typedef enum <short> {
+    Vmes_Animation_Unset = -1,
+    Vmes_Neutral_Pose_0 = 0, // 0
+    Vmes_Anim_301 = 301, // 62
+    Vmes_Anim_302 = 302, // 63
+    Vmes_Anim_303 = 303, // 70
+    Vmes_Anim_304 = 304, // 71
+    Vmes_Anim_305 = 305, // 72
+    Vmes_Anim_306 = 306, // 75
+    Vmes_Anim_Start_307 = 307, // 33
+    Vmes_Anim_Loop_308 = 308, // 34
+    Vmes_Anim_End_309 = 309, // 35
+    Vmes_Anim_Start_321 = 321, // 10
+    Vmes_Anim_Loop_322 = 322, // 11
+    Vmes_Anim_End_323 = 323, // 12
+    Vmes_Anim_Start_324 = 324, // 13
+    Vmes_Anim_Loop_325 = 325, // 14
+    Vmes_Anim_End_326 = 326, // 15
+    Vmes_Anim_Start_328 = 328, // 37
+    Vmes_Anim_Loop_329 = 329, // 38
+    Vmes_Anim_330 = 330, // 39
+    Vmes_Anim_Start_331 = 331, // 40
+    Vmes_Anim_Loop_332 = 332, // 41
+    Vmes_Anim_End_333 = 333, // 42
+    Vmes_Anim_Start_334 = 334, // 44
+    Vmes_Anim_Loop_335 = 335, // 45
+    Vmes_Anim_End_336 = 336, // 46
+    Vmes_Anim_Start_337 = 337, // 47
+    Vmes_Anim_Loop_338 = 338, // 48
+    Vmes_Anim_339 = 339, // 49
+    Vmes_Anim_340 = 340, // 76
+    Vmes_Anim_Start_341 = 341, // 28
+    Vmes_Anim_Loop_342 = 342, // 29
+    Vmes_Anim_End_343 = 343, // 30
+    Vmes_Anim_Loop_344 = 344, // 31
+    Vmes_Hand_On_Left_Hip_345 = 345, // 2
+    Vmes_Nod_Head_346 = 346, // 3
+    Vmes_Shaking_Head_OR_Shrugging_347 = 347, // 4
+    Vmes_Fist_Pump_348 = 348, // 5
+    Vmes_Holding_Hand_Out_349 = 349, // 1
+    Vmes_Bow_350 = 350, // 16
+    Vmes_Hand_On_Chin_351 = 351, // 17
+    Vmes_Hand_On_Chin_Loop_352 = 352, // 18
+    Vmes_Hand_On_Chin_To_Neutral_353 = 353, // 19
+    Vmes_Laughing_354 = 354, // 6
+    Vmes_Throwing_Hands_Down_355 = 355, // 7
+    Vmes_Clasping_Hands_356 = 356, // 8
+    Vmes_Anim_357 = 357, // 9
+    Vmes_Anim_359 = 359, // 64
+    Vmes_Anim_365 = 365, // 20
+    Vmes_Stretching_Arms_366 = 366, // 21
+    Vmes_Hands_Behind_Head_367 = 367, // 22
+    Vmes_Arms_Crossed_368 = 368, // 23
+    Vmes_Arms_Crossed_Loop_369 = 369, // 24
+    Vmes_Arms_Crossed_End_370 = 370, // 25
+    Vmes_Anim_371 = 371, // 26
+    Vmes_Swaying_Side_To_Side_372 = 372, // 27
+    Vmes_Anim_373 = 373, // 65
+    Vmes_Anim_374 = 374, // 66
+    Vmes_Anim_375 = 375, // 67
+    Vmes_Anim_376 = 376, // 68
+    Vmes_Anim_377 = 377, // 69
+    Vmes_Anim_378 = 378, // 32
+    Vmes_Anim_379 = 379, // 36
+    Vmes_Anim_Loop_380 = 380, // 50
+    Vmes_Anim_Start_381 = 381, // 51
+    Vmes_Anim_Start_382 = 382, // 52
+    Vmes_Anim_Start_383 = 383, // 53
+    Vmes_Anim_Loop_384 = 384, // 54
+    Vmes_Anim_End_385 = 385, // 55
+    Vmes_Anim_Start_386 = 386, // 56
+    Vmes_Anim_Start_387 = 387, // 57
+    Vmes_Anim_Start_388 = 388, // 58
+    Vmes_Anim_Start_389 = 389, // 59
+    Vmes_Anim_Loop_390 = 390, // 60
+    Vmes_Anim_End_391 = 391, // 61
+    Vmes_Anim_392 = 392, // 73
+    Vmes_Anim_393 = 393, // 74
+    Vmes_Anim_394 = 394, // 43
+    Vmes_Anim_395 = 395, // 78
+    Vmes_Anim_396 = 396, // 79
+    Vmes_Anim_397 = 397, // 80
+    Vmes_Anim_398 = 398, // 81
+    Vmes_Anim_399 = 399, // 82
+    Vmes_Anim_431 = 431, // 77
+    Vmes_Anim_437 = 437, // 87
+    Vmes_Anim_Start_443 = 443, // 91
+    Vmes_Anim_Loop_444 = 444, // 92
+    Vmes_Anim_End_445 = 445, // 93
+    Vmes_Anim_449 = 449, // 94
+    Vmes_Anim_450 = 450,
+    Vmes_Anim_Loop_471 = 471, // 106
+    Vmes_Anim_Loop_477 = 477, // 107
+    Vmes_Anim_Loop_481 = 481, // 99
+    Vmes_Anim_Start_482 = 482, // 100
+    Vmes_Anim_Loop_483 = 483, // 101
+    Vmes_Anim_End_484 = 484, // 102
+    Vmes_Anim_491 = 491, // 95
+    Vmes_Anim_492 = 492,
+    Vmes_Anim_494 = 494,
+    Vmes_Anim_Start_496 = 496, // 88
+    Vmes_Anim_Loop_497 = 497, // 89
+    Vmes_Anim_End_498 = 498, // 90
+    Vmes_Anim_Start_504 = 504, // 96
+    Vmes_Anim_Loop_505 = 505, // 97
+    Vmes_Anim_End_506 = 506, // 98
+    Vmes_Anim_Start_509 = 509, // 103
+    Vmes_Anim_Loop_510 = 510, // 104
+    Vmes_Anim_End_511 = 511, // 105
+    Vmes_Anim_Loop_532 = 532, // 83
+    Vmes_Anim_Start_533 = 533, // 84
+    Vmes_Anim_Start_534 = 534, // 85
+    Vmes_Anim_Start_535 = 535, // 86
+    Vmes_Anim_Loop_541 = 541, // 112
+    Vmes_Anim_Loop_542 = 542, // 113
+    Vmes_Anim_Loop_543 = 543, // 108
+    Vmes_Anim_Start_544 = 544, // 109
+    Vmes_Anim_Start_545 = 545, // 110
+    Vmes_Anim_Start_546 = 546, // 111
+    Vmes_Anim_Loop_548 = 548, // 114
+    Vmes_Anim_Start_578 = 578, // 115
+    Vmes_Anim_Start_579 = 579, // 116
+    Vmes_Anim_Start_580 = 580 // 117
+} enumVmesAnimation;
+
 // Row n belongs to line n of the Vmes text file (9051 -> 10958).
 // The rows of a block must follow each other. Rows without a block are choice texts.
 struct MonasteryDialogueData {
@@ -65,7 +191,7 @@ struct MonasteryDialogueData {
     CharID ID<bgcolor=cBlue,comment="Speaker; 9000 and 9001: system message box">;
     ushort VoiceLineID<bgcolor=cRed,comment="65535: silent">;
     enumVmesPortraitExpr PortraitExpression;
-    short Animation<comment="Motion ID of the 3D model; 0: standing; -1: keep the current motion">;
+    enumVmesAnimation Animation<comment="Motion ID of the 3D model; 0: standing; -1: keep the current motion">;
 };
 local int nblocks = FileSize() / 16;
 
