@@ -16,15 +16,27 @@
 typedef enum <short> {
     Vmes_Both = 0,
     Vmes_MaleByleth_Only = 10,
-    Vmes_FemaleByleth_Only = 20
+    Vmes_FemaleByleth_Only = 20,
+    Vmes_Gender_Unset = -1
 } enumBylethGender;
 
+// Has the character in CharID joined you?
+typedef enum <short> {
+    Vmes_RecruitedOrNot = 0,
+    Vmes_Recruited_Only = 10,
+    Vmes_NotRecruited_Only = 20,
+    Vmes_RecruitStatus_Unset = -1
+} enumVmesRecruitStatus;
+
+// Has the player already heard everything this character currently has to say?
 typedef enum <short> {
     Vmes_Always = 0,
     Vmes_FirstTimeOnly = 10,
-    Vmes_AfterFirstTime = 20
-} enumVmesConditional;
+    Vmes_AfterFirstTime = 20,
+    Vmes_TalkedBefore_Unset = -1
+} enumVmesTalkedBefore;
 
+// Sets the 2D portrait and the face of the 3D model
 typedef enum <short> {
     Vmes_Neutral = 0,
     Vmes_Happy = 1,
@@ -32,18 +44,28 @@ typedef enum <short> {
     Vmes_Disappointed = 3,
     Vmes_Shocked_ClosedMouth = 4,
     Vmes_Blushing = 5,
-    Vmes_Shocked_OpenMouth = 6
+    Vmes_Shocked_OpenMouth = 6,      // same portrait as 4, other 3D face
+    Vmes_CharacterSpecific_7 = 7,    // 7-11: extra portraits of some characters, otherwise neutral
+    Vmes_CharacterSpecific_8 = 8,
+    Vmes_CharacterSpecific_9 = 9,
+    Vmes_CharacterSpecific_10 = 10,
+    Vmes_CharacterSpecific_11 = 11,
+    Vmes_Disappointed_AltFace = 12,  // same portrait as 3, other 3D face
+    Vmes_Angry_AltFace = 13,         // same portrait as 2, other 3D face
+    Vmes_Expression_Unset = -1
 } enumVmesPortraitExpr;
 
+// Row n belongs to line n of the Vmes text file (9051 -> 10958).
+// The rows of a block must follow each other. Rows without a block are choice texts.
 struct MonasteryDialogueData {
-    short VmesBlockID<bgcolor=cGreen>;
+    short VmesBlockID<bgcolor=cGreen,comment="0-999; -1: Unset (choice text)">;
     enumBylethGender BylethGender<bgcolor=cWhite,comment="0: Both_0; 10: MaleOnly_10; 20: FemaleOnly_20">;
-    enumVmesConditional DialogueConditional1<bgcolor=cDkYellow,comment="0: Always_0; 10: FirstTimeOnly_10; 20: AfterFirstTime_20">;
-    enumVmesConditional DialogueConditional2<bgcolor=cYellow,comment="0: Always_0; 10: FirstTimeOnly_10; 20: AfterFirstTime_20">;
-    CharID ID<bgcolor=cBlue>;
-    ushort VoiceLineID<bgcolor=cRed>;
+    enumVmesRecruitStatus RecruitStatus<bgcolor=cDkYellow,comment="0: Always_0; 10: Recruited_10; 20: NotRecruited_20">;
+    enumVmesTalkedBefore TalkedBefore<bgcolor=cYellow,comment="0: Always_0; 10: FirstTimeOnly_10; 20: AfterFirstTime_20">;
+    CharID ID<bgcolor=cBlue,comment="Speaker; 9000 and 9001: system message box">;
+    ushort VoiceLineID<bgcolor=cRed,comment="65535: silent">;
     enumVmesPortraitExpr PortraitExpression;
-    short animation<name="Possible Animation?">;
+    short Animation<comment="Motion ID of the 3D model; 0: standing; -1: keep the current motion">;
 };
 local int nblocks = FileSize() / 16;
 
